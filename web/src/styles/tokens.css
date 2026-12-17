@@ -1,0 +1,39 @@
+:root {
+  --fog: #1e2a33;
+  --haze: #273641;
+  --mist: #33434f;
+  --sodium: #f2a541;
+  --on-sodium: #231705;
+  --ember: #e2553a;
+  --ember-text: #f4a08e;
+  --on-ember: #2a0d06;
+  --frost: #dce6ec;
+  --lichen: #8fa3b0;
+  --slate: #5f7381;
+  --moss: #7fb89a;
+
+  --font: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --font-hi: "Anek Devanagari Variable", "Anek Latin Variable", system-ui, sans-serif;
+
+  --text-body: 17px;
+  --text-small: 14px;
+  --text-lead: 20px;
+  --text-title: 28px;
+  --text-hero: 34px;
+  --text-number: 48px;
+
+  --wide: 118%;
+  --wider: 125%;
+
+  --radius: 14px;
+  --radius-primary: 18px;
+  --touch: 56px;
+
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 32px;
+  --gap-7: 48px;
+}

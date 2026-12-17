@@ -1,0 +1,259 @@
+.rsp-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.rsp-summary h1 {
+  font-size: var(--text-title);
+}
+
+.rsp-ago,
+.rsp-beds {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+  color: var(--lichen);
+  font-size: var(--text-small);
+  line-height: 1.3;
+}
+
+.rsp-ago .bi > :first-child,
+.rsp-beds .bi > :first-child {
+  color: var(--frost);
+}
+
+.rsp-num {
+  color: var(--sodium);
+  font-size: var(--text-number);
+  font-stretch: var(--wider);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.rsp-ago-now {
+  color: var(--sodium);
+  font-size: var(--text-lead);
+  font-stretch: var(--wide);
+}
+
+.rsp-summary[data-quiet] .rsp-num {
+  color: var(--lichen);
+}
+
+.rsp-flags {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--gap-3);
+  border-left: 3px solid var(--mist);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.rsp-danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.rsp-danger .rsp-flags {
+  border-left-color: var(--ember);
+  color: var(--ember-text);
+  font-size: var(--text-lead);
+}
+
+.rsp-danger .rsp-flags .bi-second {
+  color: var(--ember-text);
+}
+
+.rsp-place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.rsp-landmark {
+  font-size: var(--text-lead);
+  line-height: 1.35;
+}
+
+.rsp-map {
+  height: 240px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--mist);
+}
+
+.rsp-shelter,
+.rsp-yours,
+.rsp-checklist,
+.rsp-close {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding-top: var(--gap-4);
+  border-top: 1px solid var(--mist);
+}
+
+.rsp-shelter h2,
+.rsp-yours h2,
+.rsp-checklist h2,
+.rsp-close h2 {
+  font-size: var(--text-lead);
+}
+
+.rsp-shelter-name {
+  font-size: var(--text-lead);
+  line-height: 1.3;
+}
+
+.rsp-meta {
+  color: var(--lichen);
+  font-size: var(--text-small);
+  margin-top: var(--gap-1);
+}
+
+.rsp-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding-top: var(--gap-4);
+}
+
+.rsp-sticky {
+  position: sticky;
+  bottom: 0;
+  /* MapLibre's controls sit at z-index 2 and would ride over the bar. */
+  z-index: 3;
+  margin-inline: calc(-1 * var(--gap-4));
+  margin-bottom: calc(-1 * max(var(--gap-5), env(safe-area-inset-bottom)));
+  padding: var(--gap-3) var(--gap-4) max(var(--gap-4), env(safe-area-inset-bottom));
+  background: var(--fog);
+  border-top: 1px solid var(--mist);
+}
+
+.rsp-checklist ul {
+  margin: 0;
+  padding-left: var(--gap-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.rsp-checklist li::marker {
+  color: var(--sodium);
+}
+
+.rsp-checklist-danger::marker {
+  color: var(--ember);
+}
+
+.rsp-checklist-danger a,
+.rsp-checklist-danger .bi-second {
+  color: var(--ember-text);
+}
+
+.rsp-close fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.rsp-close legend {
+  padding: 0;
+  margin-bottom: var(--gap-3);
+}
+
+.rsp-outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-2);
+}
+
+.rsp-outcomes .chip {
+  min-height: 72px;
+}
+
+.rsp-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.rsp-note textarea {
+  min-height: 88px;
+  padding: var(--gap-3);
+  border: 1px solid var(--mist);
+  border-radius: var(--radius);
+  background: var(--haze);
+  font-size: var(--text-body);
+  resize: vertical;
+}
+
+.rsp-count {
+  align-self: flex-end;
+  color: var(--lichen);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.rsp-problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  padding-top: var(--gap-6);
+}
+
+.rsp-problem h1 {
+  font-size: var(--text-title);
+}
+
+.rsp-done-title {
+  font-size: var(--text-hero);
+}
+
+.rsp-settled {
+  font-size: var(--text-lead);
+  padding-top: var(--gap-4);
+  border-top: 1px solid var(--mist);
+}
+
+.rsp-done {
+  margin-block: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+}
+
+.rsp-done-title {
+  color: var(--moss);
+  text-wrap: pretty;
+}
+
+@media (max-width: 340px) {
+  .rsp-outcomes {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rsp-yours {
+    animation: rsp-open 220ms ease-out;
+  }
+}
+
+@keyframes rsp-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.rsp-bottom .btn-primary .bi-second,
+.rsp-close .btn-primary .bi-second {
+  color: var(--on-sodium);
+}

@@ -1,0 +1,28 @@
+.maplibregl-ctrl-group {
+  background: var(--haze);
+  border: 1px solid var(--mist);
+  box-shadow: none;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--mist);
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.9);
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(30, 42, 51, 0.8);
+  color: var(--lichen);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--lichen);
+}
+
+.maplibregl-cooperative-gesture-screen {
+  background: rgba(30, 42, 51, 0.82);
+  color: var(--frost);
+  font-family: var(--font);
+}
