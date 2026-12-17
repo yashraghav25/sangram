@@ -12,13 +12,13 @@ On the night of 16 Dec 2026, Delhi's 382 night shelters reported 6,165 people ag
 2. **The bystander gets instructions at once:** offer a blanket, the nearest suitable shelter and its phone number, and call 112 if the person is unresponsive or confused.
 3. **Responders, nearest first:** the bystander, the shelter caretaker, volunteers registered for the area, DUSIB's rescue vans and control room (10 PM–4 AM), then the municipal body.
 4. **A city is a config file** ([src/cities](src/cities)). Where a city has no shelter or van, the fallback ends in a "gap letter" citing the DAY-NULM shelter scheme, which residents send themselves.
-5. **Personal data stays in India:** photos, voice and exact locations go only to models in ap-south-1.
+5. **Personal data stays in India (planned):** photos, voice and exact locations go only to models in ap-south-1. Not yet verified: the backend runs in ap-southeast-2, and Bedrock calls from ap-south-1 are still to be tested.
 
 ## Status
 
 | Piece | State |
 |---|---|
-| DUSIB occupancy ingest (parser, S3 snapshots, DynamoDB shelters) | Built, tested against the 17 Dec 2026 report |
+| DUSIB occupancy ingest (parser, S3 snapshots, DynamoDB shelters) | Deployed in ap-southeast-2, runs 3 PM and 8 PM IST; first run stored 382 shelters |
 | Report intake, hotspots, responder chain, web app, voice | Not started |
 
 Shelter locations are names only in the DUSIB report; geocoding is still to do.
