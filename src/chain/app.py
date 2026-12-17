@@ -21,7 +21,7 @@ def _now(city: dict) -> datetime:
 def _volunteers(city_id: str) -> list[Responder]:
     from volunteers.app import Store as VolunteerStore
 
-    return VolunteerStore(city_id).all_volunteers()
+    return VolunteerStore(city_id).approved_volunteers()
 
 
 def responders_for(case: dict, city: dict, now: datetime, shelter_items: list[dict], volunteers: list[Responder]):

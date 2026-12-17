@@ -43,8 +43,21 @@ class FakeStore:
     def delete(self, sub):
         self.items.pop(sub, None)
 
-    def all_volunteers(self):
-        return [app.item_to_responder(i) for i in self.items.values()]
+    def all_items(self):
+        return list(self.items.values())
+
+    def approved_volunteers(self):
+        return [app.item_to_responder(i) for i in self.items.values() if app.is_approved(i)]
+
+    def set_approval(self, sub, partner, via, now):
+        if sub not in self.items:
+            return False
+        self.items[sub] |= {"approved_by": partner, "approved_via": via, "approved_at": now.isoformat()}
+        return True
+
+    def clear_approval(self, sub):
+        for k in app.APPROVAL_FIELDS:
+            self.items.get(sub, {}).pop(k, None)
 
 
 def event(route, claims, body=None):
@@ -92,7 +105,7 @@ def test_verified_phone_gets_sms():
     body = json.loads(put(store, PROFILE)["body"])
     assert body["sms_alerts"] is True
     assert body["phone"] == "+919800000001"
-    assert store.all_volunteers()[0].channel == "sms"
+    assert app.item_to_responder(store.items["user-1"]).channel == "sms"
 
 
 @pytest.mark.parametrize("claims", [UNVERIFIED, {"sub": "user-3", "phone_number": "+919800000003"}])
@@ -198,5 +211,62 @@ def test_stored_volunteers_feed_covering():
     store = FakeStore()
     put(store, PROFILE)
     put(store, {**PROFILE, "hours": {"start": "06:00", "end": "10:00"}}, UNVERIFIED)
-    found = volunteers.covering(store.all_volunteers(), *OLD_DELHI_STATION, NIGHT)
+    store.set_approval("user-1", "Partner NGO", "op", NIGHT)
+    store.set_approval("user-2", "Partner NGO", "op", NIGHT)
+    found = volunteers.covering(store.approved_volunteers(), *OLD_DELHI_STATION, NIGHT)
     assert [(r.id, r.tier, r.phone) for r in found] == [("user-1", "volunteer", "+919800000001")]
+
+
+def operator(route, volunteer_id, body=None):
+    e = {"routeKey": route, "pathParameters": {"volunteer_id": volunteer_id}}
+    if body is not None:
+        e["body"] = json.dumps(body)
+    return e
+
+
+def test_unapproved_volunteer_is_never_offered_a_case():
+    store = FakeStore()
+    put(store, PROFILE)
+    assert store.approved_volunteers() == []
+    assert json.loads(app.get_profile(VERIFIED, store)["body"])["approved"] is False
+
+
+def test_volunteer_cannot_approve_themselves():
+    for field in ("approved_by", "approved_at"):
+        assert put(FakeStore(), {**PROFILE, field: "Me"})["statusCode"] == 400
+
+
+def test_operator_approval_then_revoke():
+    store = FakeStore()
+    put(store, PROFILE)
+    resp = app.approve(
+        operator("POST /volunteers/{volunteer_id}/approval", "user-1", {"partner": "  Partner  NGO "}), store, NIGHT
+    )
+    assert resp["statusCode"] == 200
+    assert json.loads(resp["body"])["approved_by"] == "Partner NGO"
+    assert [r.id for r in store.approved_volunteers()] == ["user-1"]
+    assert app.revoke(operator("DELETE /volunteers/{volunteer_id}/approval", "user-1"), store)["statusCode"] == 204
+    assert store.approved_volunteers() == []
+
+
+def test_editing_own_profile_keeps_approval():
+    store = FakeStore()
+    put(store, PROFILE)
+    store.set_approval("user-1", "Partner NGO", "op", NIGHT)
+    put(store, {**PROFILE, "name": "Night seva"})
+    assert store.items["user-1"]["approved_by"] == "Partner NGO"
+
+
+@pytest.mark.parametrize("body", [{}, {"partner": ""}, {"partner": "x" * 101}, {"partner": 5}])
+def test_approval_needs_a_partner_name(body):
+    store = FakeStore()
+    put(store, PROFILE)
+    assert (
+        app.approve(operator("POST /volunteers/{volunteer_id}/approval", "user-1", body), store, NIGHT)["statusCode"]
+        == 400
+    )
+
+
+def test_approving_unknown_volunteer_is_404():
+    event = operator("POST /volunteers/{volunteer_id}/approval", "nobody", {"partner": "Partner NGO"})
+    assert app.approve(event, FakeStore(), NIGHT)["statusCode"] == 404

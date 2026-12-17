@@ -36,7 +36,7 @@ After 20 minutes the reporter is asked whether the person is still there, unless
 
 Each responder gets a one-time claim code (stored hashed). `POST /cases/{id}/claim` lets exactly one responder take a case, and `POST /cases/{id}/outcome` lets only that responder close it. `GET /outbox` (IAM) shows every message the chain would have sent. Contacts from public lists are never messaged automatically.
 
-Volunteers sign up through Cognito and manage their profile at `/volunteers/me`. Their phone number is taken only from Cognito's verified claim.
+Volunteers sign up through Cognito and manage their profile at `/volunteers/me`. Their phone number is taken only from Cognito's verified claim. A volunteer is never offered a case, and so never sees a location, until an operator records which partner organisation vouches for them (`POST /volunteers/{id}/approval`, IAM only). Approval survives profile edits and can be revoked with `DELETE` on the same path. `GET /volunteers` (IAM) lists everyone, unapproved first.
 
 Data sources and caveats:
 

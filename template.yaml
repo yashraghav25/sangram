@@ -281,6 +281,32 @@ Resources:
             Method: DELETE
             Auth:
               Authorizer: VolunteerJwt
+        # Only operators (IAM-signed) may vouch for a volunteer on a partner
+        # organisation's behalf; until then the chain never offers them a case.
+        ListVolunteers:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /volunteers
+            Method: GET
+            Auth:
+              Authorizer: AWS_IAM
+        ApproveVolunteer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /volunteers/{volunteer_id}/approval
+            Method: POST
+            Auth:
+              Authorizer: AWS_IAM
+        RevokeVolunteer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /volunteers/{volunteer_id}/approval
+            Method: DELETE
+            Auth:
+              Authorizer: AWS_IAM
 
   ResponderChain:
     Type: AWS::Serverless::StateMachine

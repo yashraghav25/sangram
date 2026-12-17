@@ -11,6 +11,9 @@ from common import city as cities
 from common import volunteers
 from common.responders import Responder
 
+MAX_PARTNER = 100
+APPROVAL_FIELDS = ("approved_by", "approved_via", "approved_at")
+
 
 def _dec(x: float) -> Decimal:
     return Decimal(str(round(x, 6)))
@@ -72,11 +75,17 @@ def item_to_responder(item: dict) -> Responder:
     )
 
 
+def is_approved(item: dict) -> bool:
+    return bool(item.get("approved_by"))
+
+
 def profile_view(item: dict) -> dict:
     return item_to_profile(item).to_dict() | {
         "sms_alerts": item["channel"] == "sms",
         "phone": item.get("phone"),
         "updated_at": item["updated_at"],
+        "approved": is_approved(item),
+        "approved_by": item.get("approved_by"),
     }
 
 
@@ -100,7 +109,7 @@ class Store:
     def delete(self, sub: str) -> None:
         self.table.delete_item(Key=self._key(sub))
 
-    def all_volunteers(self) -> list[Responder]:
+    def all_items(self) -> list[dict]:
         from boto3.dynamodb.conditions import Key
 
         kwargs = {"KeyConditionExpression": Key("pk").eq(self.pk) & Key("sk").begins_with("VOLUNTEER#")}
@@ -109,8 +118,30 @@ class Store:
             page = self.table.query(**kwargs)
             items.extend(page["Items"])
             if "LastEvaluatedKey" not in page:
-                return [item_to_responder(i) for i in items]
+                return items
             kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+    def approved_volunteers(self) -> list[Responder]:
+        return [item_to_responder(i) for i in self.all_items() if is_approved(i)]
+
+    def set_approval(self, sub: str, partner: str, via: str, now: datetime) -> bool:
+        from botocore.exceptions import ClientError
+
+        try:
+            self.table.update_item(
+                Key=self._key(sub),
+                UpdateExpression="SET approved_by = :p, approved_via = :v, approved_at = :t",
+                ConditionExpression="attribute_exists(sk)",
+                ExpressionAttributeValues={":p": partner, ":v": via, ":t": now.isoformat()},
+            )
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
+    def clear_approval(self, sub: str) -> None:
+        self.table.update_item(Key=self._key(sub), UpdateExpression="REMOVE approved_by, approved_via, approved_at")
 
 
 def _response(status: int, body: dict | None = None) -> dict:
@@ -143,6 +174,9 @@ def put_profile(event: dict, claims: dict, store: Store, city: dict, now: dateti
         return _response(400, {"error": "body must be a JSON object"})
 
     item = to_item(store.city_id, profile, volunteers.to_responder(profile, claims), now)
+    existing = store.get(claims["sub"])
+    if existing:
+        item |= {k: existing[k] for k in APPROVAL_FIELDS if k in existing}
     store.put(item)
     return _response(200, profile_view(item))
 
@@ -159,15 +193,59 @@ def delete_profile(claims: dict, store: Store) -> dict:
     return _response(204)
 
 
+def _caller(event: dict) -> str:
+    return event.get("requestContext", {}).get("authorizer", {}).get("iam", {}).get("userArn") or "unknown"
+
+
+def approve(event: dict, store: Store, now: datetime) -> dict:
+    sub = event["pathParameters"]["volunteer_id"]
+    try:
+        raw = event.get("body") or "{}"
+        if event.get("isBase64Encoded"):
+            raw = base64.b64decode(raw).decode("utf-8")
+        partner = json.loads(raw).get("partner")
+    except (ValueError, AttributeError):
+        return _response(400, {"error": "body must be JSON with partner"})
+    if not isinstance(partner, str) or not partner.strip() or len(partner) > MAX_PARTNER:
+        return _response(
+            400, {"error": f"partner must be the vouching organisation's name, up to {MAX_PARTNER} characters"}
+        )
+    if not store.set_approval(sub, " ".join(partner.split()), _caller(event), now):
+        return _response(404, {"error": "no volunteer profile with that id"})
+    return _response(200, profile_view(store.get(sub)) | {"id": sub})
+
+
+def revoke(event: dict, store: Store) -> dict:
+    store.clear_approval(event["pathParameters"]["volunteer_id"])
+    return _response(204)
+
+
+def list_volunteers(store: Store) -> dict:
+    views = [profile_view(i) | {"id": i["id"]} for i in store.all_items()]
+    views.sort(key=lambda v: (v["approved"], v["updated_at"]))
+    return _response(200, {"volunteers": views})
+
+
+# Operator routes sit behind the AWS_IAM authorizer in template.yaml; API Gateway
+# rejects unsigned calls before they reach this function.
+OPERATOR_ROUTES = {
+    "GET /volunteers": lambda e, s, now: list_volunteers(s),
+    "POST /volunteers/{volunteer_id}/approval": approve,
+    "DELETE /volunteers/{volunteer_id}/approval": lambda e, s, now: revoke(e, s),
+}
+
+
 def handler(event, context):
+    route = event.get("routeKey")
     claims = claims_of(event)
-    if claims is None:
+    if route not in OPERATOR_ROUTES and claims is None:
         return _response(401, {"error": "sign in required"})
     city_id = os.environ["CITY_ID"]
     city = cities.load(city_id)
     now = datetime.now(UTC).astimezone(ZoneInfo(city["timezone"]))
     store = Store(city_id)
-    route = event.get("routeKey")
+    if route in OPERATOR_ROUTES:
+        return OPERATOR_ROUTES[route](event, store, now)
     if route == "PUT /volunteers/me":
         return put_profile(event, claims, store, city, now)
     if route == "GET /volunteers/me":
