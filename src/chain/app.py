@@ -81,12 +81,12 @@ def await_outcome(event: dict, store: cases.CaseStore) -> dict:
 
 
 def recheck(event: dict, store: cases.CaseStore, now: datetime) -> dict:
-    case = store.get(event["case_id"])
-    if case["status"] != "open":
-        return {"skipped": case["status"]}
+    case_id = event["case_id"]
+    if not store.mark_rechecked(case_id, now):
+        return {"skipped": store.get(case_id)["status"]}
     store.outbox(
-        case["case_id"],
-        {"id": f"reporter#{case['case_id']}", "tier": "reporter", "name": "Reporter", "channel": "outbox"},
+        case_id,
+        {"id": f"reporter#{case_id}", "tier": "reporter", "name": "Reporter", "channel": "outbox"},
         "recheck",
         "Sangram: no one has reached them yet. Are they still there? Report again from the same spot to keep the alert hot.",
         "संग्राम: अभी तक कोई नहीं पहुँचा। क्या वे अब भी वहीं हैं? उसी जगह से दोबारा रिपोर्ट करें।",

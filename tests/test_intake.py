@@ -192,3 +192,29 @@ def test_report_after_hotspot_cools_starts_new_case():
     later = json.loads(post(store, {**OLD_DELHI_STATION, "flags": ["injured"]}, NIGHT + timedelta(hours=2))["body"])
     assert later["case_id"]
     assert store.cases[-1]["flags"] == ["injured"]
+
+
+def test_shelter_list_is_located_shelters_without_contacts():
+    geo = {
+        "011": {"lat": 28.66, "lon": 77.22, "precision": "street", "needs_review": False},
+        "003": {"lat": 28.67, "lon": 77.29, "precision": "area", "needs_review": False},
+        "191": {"lat": 28.66, "lon": 77.21, "precision": "street", "needs_review": True},
+    }
+    full = shelter_item("003", "Kabool Nagar Shahdra", 0) | {"capacity": Decimal(50), "category": "Porta Cabin"}
+    unreported = {"ns_code": "191", "name": "Kabir Basti (Women)", "contacts": []}
+    unlocated = shelter_item("999", "Nowhere", 5)
+    listed = shelters.summaries([shelter_item("011", "Fatehpuri", 5), full, unreported, unlocated], geo)
+
+    assert [s["ns_code"] for s in listed] == ["003", "011", "191"]
+    kabool, _, kabir = listed
+    assert kabool["capacity"] == 50 and kabool["free_beds_last_night"] == 0 and kabool["category"] == "Porta Cabin"
+    assert kabool["location_approximate"] and kabir["location_approximate"]
+    assert kabir["kind"] == "women" and kabir["free_beds_last_night"] is None and kabir["capacity"] is None
+    assert "9000000000" not in json.dumps(listed) and all("contacts" not in s for s in listed)
+
+
+def test_get_shelters_uses_geocoded_city_file():
+    resp = app.get_shelters(FakeStore([shelter_item("011", "Fatehpuri Old Delhi Railway Station", 5)]))
+    [listed] = json.loads(resp["body"])["shelters"]
+    assert listed["ns_code"] == "011" and listed["location_approximate"] is False
+    assert listed["occupancy_night"] == "2026-12-16" and "caretaker_phone" not in listed

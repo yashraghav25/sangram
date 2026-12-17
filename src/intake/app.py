@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from common import auth, hotspots, instructions, shelters
 from common import city as cities
-from common import hotspots, instructions, shelters
 from common.geo import distance_m
 
 REPORT_TTL_DAYS = 7
@@ -290,14 +290,22 @@ def get_hotspots(store: Store, city: dict, now: datetime) -> dict:
     return _response(200, {"city": city["id"], "as_of": now.isoformat(), "hotspots": sort_views(views)})
 
 
+def get_shelters(store: Store) -> dict:
+    return _response(200, {"shelters": shelters.summaries(store.shelter_items(), shelters.locations(store.city_id))})
+
+
 def handler(event, context):
+    route = event.get("routeKey")
+    if route == "GET /hotspots" and (refused := auth.operator_refusal(event)):
+        return _response(refused[0], {"error": refused[1]})
     city_id = os.environ["CITY_ID"]
     city = cities.load(city_id)
     now = datetime.now(UTC).astimezone(ZoneInfo(city["timezone"]))
     store = Store(city_id)
-    route = event.get("routeKey")
     if route == "POST /reports":
         return post_report(event, store, city, now)
     if route == "GET /hotspots":
         return get_hotspots(store, city, now)
+    if route == "GET /shelters":
+        return get_shelters(store)
     return _response(404, {"error": f"no route {route}"})

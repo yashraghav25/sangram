@@ -91,11 +91,11 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       Auth:
-        EnableIamAuthorizer: true
         Authorizers:
           # No AuthorizationScopes: the web app must send the ID token, which has no
           # scopes but is the only Cognito token carrying phone_number(_verified).
-          VolunteerJwt:
+          # Operator routes also use it; their Lambdas check the cognito:groups claim.
+          UserJwt:
             IdentitySource: $request.header.Authorization
             JwtConfiguration:
               issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${VolunteerUserPool}"
@@ -133,8 +133,7 @@ Resources:
             ApiId: !Ref IntakeApi
             Path: /reports
             Method: POST
-        # Hotspots say where vulnerable people sleep, so only signed callers
-        # (responders' tools, later the Cognito-backed dashboard) can list them.
+        # Hotspots say where vulnerable people sleep, so only operators can list them.
         GetHotspots:
           Type: HttpApi
           Properties:
@@ -142,7 +141,13 @@ Resources:
             Path: /hotspots
             Method: GET
             Auth:
-              Authorizer: AWS_IAM
+              Authorizer: UserJwt
+        GetShelters:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /shelters
+            Method: GET
 
   VolunteersTable:
     Type: AWS::DynamoDB::Table
@@ -264,7 +269,7 @@ Resources:
             Path: /volunteers/me
             Method: PUT
             Auth:
-              Authorizer: VolunteerJwt
+              Authorizer: UserJwt
         GetMyProfile:
           Type: HttpApi
           Properties:
@@ -272,7 +277,7 @@ Resources:
             Path: /volunteers/me
             Method: GET
             Auth:
-              Authorizer: VolunteerJwt
+              Authorizer: UserJwt
         DeleteMyProfile:
           Type: HttpApi
           Properties:
@@ -280,8 +285,8 @@ Resources:
             Path: /volunteers/me
             Method: DELETE
             Auth:
-              Authorizer: VolunteerJwt
-        # Only operators (IAM-signed) may vouch for a volunteer on a partner
+              Authorizer: UserJwt
+        # Only operators may vouch for a volunteer on a partner
         # organisation's behalf; until then the chain never offers them a case.
         ListVolunteers:
           Type: HttpApi
@@ -290,7 +295,7 @@ Resources:
             Path: /volunteers
             Method: GET
             Auth:
-              Authorizer: AWS_IAM
+              Authorizer: UserJwt
         ApproveVolunteer:
           Type: HttpApi
           Properties:
@@ -298,7 +303,7 @@ Resources:
             Path: /volunteers/{volunteer_id}/approval
             Method: POST
             Auth:
-              Authorizer: AWS_IAM
+              Authorizer: UserJwt
         RevokeVolunteer:
           Type: HttpApi
           Properties:
@@ -306,7 +311,7 @@ Resources:
             Path: /volunteers/{volunteer_id}/approval
             Method: DELETE
             Auth:
-              Authorizer: AWS_IAM
+              Authorizer: UserJwt
 
   ResponderChain:
     Type: AWS::Serverless::StateMachine
@@ -343,6 +348,13 @@ Resources:
               Action: states:SendTaskSuccess
               Resource: "*"
 
+  OperatorsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: operators
+      Description: Control-room operators who see hotspots, cases and the outbox and approve volunteers
+      UserPoolId: !Ref VolunteerUserPool
+
   CasesFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -362,8 +374,21 @@ Resources:
               Action: states:SendTaskSuccess
               Resource: "*"
       Events:
-        # Claim and outcome are authorised by the one-time code each responder
-        # was offered, so responders need no account.
+        # The status page shows no names, phones or location, so the case id is enough.
+        CaseStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /cases/{case_id}/status
+            Method: GET
+        # View, claim and outcome are authorised by the one-time code each
+        # responder was offered, so responders need no account.
+        ViewCase:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /cases/{case_id}/view
+            Method: POST
         ClaimCase:
           Type: HttpApi
           Properties:
@@ -383,7 +408,37 @@ Resources:
             Path: /outbox
             Method: GET
             Auth:
-              Authorizer: AWS_IAM
+              Authorizer: UserJwt
+        ListCases:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /cases
+            Method: GET
+            Auth:
+              Authorizer: UserJwt
+
+  MapApiKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub "${AWS::StackName}-web-map"
+      Description: Sangram web app basemap
+      NoExpiry: true
+      # Without these CloudFormation cannot change or delete a key used in the last 7 days.
+      ForceUpdate: true
+      ForceDelete: true
+      Restrictions:
+        AllowActions:
+          - geo-maps:GetTile
+          - geo-maps:GetStaticMap
+        AllowResources:
+          - !Sub "arn:aws:geo-maps:${AWS::Region}::provider/default"
+        # At most 5 referers are allowed, so one pattern covers Vite's ports 5173-5179
+        # (and, unavoidably, 5170-5172).
+        AllowReferers:
+          - "http://localhost:517?/*"
+          - "https://*.amplifyapp.com/*"
+          - "https://*.amplify.app/*"
 
 Outputs:
   SnapshotBucketName:
@@ -406,3 +461,5 @@ Outputs:
     Value: !Ref VolunteerUserPool
   VolunteerUserPoolClientId:
     Value: !Ref VolunteerUserPoolClient
+  MapApiKeyName:
+    Value: !Ref MapApiKey

@@ -59,7 +59,7 @@ class FakeCaseStore(cases.CaseStore):
             | {
                 "status": "open",
                 "offers": {},
-                "timeline": [],
+                "timeline": [{"at": now.isoformat(), "event": "opened"}],
                 "tiers": [
                     {
                         "name": t["name"],
@@ -77,6 +77,8 @@ class FakeCaseStore(cases.CaseStore):
         for rid, code in codes.items():
             item["offers"][rid] = {"code_hash": cases.code_hash(code), "tier": tier_index}
         item["offer_token"] = token
+        item["current_tier"] = tier_index
+        item["timeline"].append({"at": now.isoformat(), "event": f"offered to {item['tiers'][tier_index]['name']}"})
         self.live_tokens.add(token)
         return codes
 
@@ -89,8 +91,19 @@ class FakeCaseStore(cases.CaseStore):
         if item["status"] != from_status:
             return False
         item.update(fields, status=to_status)
-        item["timeline"].append(event)
+        item["timeline"].append({"at": now.isoformat(), "event": event})
         return True
+
+    def mark_rechecked(self, case_id, now):
+        item = self.items[case_id]
+        if item["status"] != "open":
+            return False
+        item["recheck_due"] = True
+        item["timeline"].append({"at": now.isoformat(), "event": cases.RECHECK_EVENT})
+        return True
+
+    def all_cases(self):
+        return [self.get(case_id) for case_id in self.items]
 
     def outbox(self, case_id, to, kind, en, hi, now, **extra):
         to = to.to_dict() if isinstance(to, Responder) else to
@@ -231,3 +244,155 @@ def test_delhi_has_vans_so_no_gap_letter():
     planned(store)
     chain.unanswered({"case_id": "h1-1"}, store, CITY, NIGHT, {"hotspots": 1})
     assert [m["kind"] for m in store.sent] == ["unanswered"]
+
+
+def status(store, case_id="h1-1"):
+    resp = cases_api.case_status({"pathParameters": {"case_id": case_id}}, store)
+    return resp["statusCode"], json.loads(resp["body"])
+
+
+def view(store, rid, code):
+    event = {"pathParameters": {"case_id": "h1-1"}, "body": json.dumps({"responder_id": rid, "code": code})}
+    return cases_api.view_case(event, store, [SHELTER], CITY)
+
+
+def test_public_status_says_which_kind_of_responder_but_not_who():
+    store = FakeCaseStore()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    claim(store, "caretaker#011#Agency", "code-caretaker#011#Agency")
+    code, body = status(store)
+    assert code == 200
+    assert body["status"] == "claimed" and body["current_tier"] == "caretaker"
+    assert [e["event"] for e in body["timeline"]] == [
+        "Report received",
+        "Asked the nearest shelters to help",
+        "A shelter caretaker is on the way",
+    ]
+    assert body["updated_at"] == body["timeline"][-1]["at"]
+    raw = json.dumps(body)
+    for secret in ("caretaker#011", "Sh. A", "9000000001", "28.66", "77.22", "Old Delhi station", "code-"):
+        assert secret not in raw
+
+
+def test_public_status_for_volunteer_claim_and_outcome():
+    store = FakeCaseStore()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT)
+    claim(store, "volunteer#v1", "code-volunteer#v1")
+    event = {
+        "pathParameters": {"case_id": "h1-1"},
+        "body": json.dumps(
+            {"responder_id": "volunteer#v1", "code": "code-volunteer#v1", "outcome": "taken_to_shelter"}
+        ),
+    }
+    cases_api.outcome(event, store, NIGHT + timedelta(minutes=30))
+    _, body = status(store)
+    assert body["outcome"] == "taken_to_shelter"
+    assert body["timeline"][-2:] == [
+        {"at": NIGHT.isoformat(), "event": "A volunteer is on the way"},
+        {"at": (NIGHT + timedelta(minutes=30)).isoformat(), "event": "They were taken to a shelter"},
+    ]
+
+
+def test_public_status_hides_no_update_outcome_and_reports_handover():
+    store = FakeCaseStore()
+    planned(store)
+    store.items["h1-1"]["status"] = "claimed"
+    chain.close({"case_id": "h1-1", "outcome": {"outcome": "no_update"}}, store, NIGHT)
+    _, body = status(store)
+    assert body["outcome"] is None
+    assert body["timeline"][-1]["event"] == "The case was closed"
+
+    other = FakeCaseStore()
+    planned(other)
+    chain.unanswered({"case_id": "h1-1"}, other, CITY, NIGHT)
+    _, body = status(other)
+    assert body["status"] == "unanswered"
+    assert "municipal body" in body["timeline"][-1]["event"]
+
+
+def test_recheck_marks_open_case_recheck_due():
+    store = FakeCaseStore()
+    planned(store)
+    assert status(store)[1]["recheck_due"] is False
+    chain.recheck({"case_id": "h1-1"}, store, NIGHT + timedelta(minutes=20))
+    _, body = status(store)
+    assert body["recheck_due"] is True
+    assert body["timeline"][-1]["event"] == "Asked the reporter whether they are still there"
+
+
+def test_recheck_after_claim_leaves_recheck_due_unset():
+    store = FakeCaseStore()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    claim(store, "caretaker#011#Agency", "code-caretaker#011#Agency")
+    assert chain.recheck({"case_id": "h1-1"}, store, NIGHT) == {"skipped": "claimed"}
+    assert status(store)[1]["recheck_due"] is False
+
+
+def test_status_of_unknown_case_is_404():
+    assert status(FakeCaseStore(), "nope")[0] == 404
+
+
+def test_view_needs_the_offered_code_and_changes_nothing():
+    store = FakeCaseStore()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    rid = "caretaker#011#Agency"
+    assert view(store, rid, "guess")["statusCode"] == 403
+    assert view(store, "volunteer#v1", "code-volunteer#v1")["statusCode"] == 403
+    resp = view(store, rid, f"code-{rid}")
+    assert resp["statusCode"] == 200
+    body = json.loads(resp["body"])
+    assert body["status"] == "open" and body["claimed_by"] is None and body["you_claimed"] is False
+    assert body["landmark"] == "Old Delhi station gate 1" and body["shelters"][0]["ns_code"] == "011"
+    assert store.items["h1-1"]["status"] == "open" and store.resumed == []
+
+
+def test_claim_and_view_say_whether_you_claimed():
+    store = FakeCaseStore()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT)
+    assert json.loads(claim(store, "volunteer#v1", "code-volunteer#v1")["body"])["you_claimed"] is True
+    assert json.loads(view(store, "volunteer#v1", "code-volunteer#v1")["body"])["you_claimed"] is True
+    other = json.loads(view(store, "caretaker#011#Agency", "code-caretaker#011#Agency")["body"])
+    assert other["claimed_by"] == "volunteer#v1" and other["you_claimed"] is False
+
+
+def test_operator_case_list_is_recent_newest_first_with_claimer_name():
+    store = FakeCaseStore()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT)
+    claim(store, "volunteer#v1", "code-volunteer#v1")
+    newer = CASE | {"case_id": "h2-2", "hotspot_id": "h2", "reported_at": (NIGHT + timedelta(hours=1)).isoformat()}
+    old = CASE | {"case_id": "h3-3", "hotspot_id": "h3", "reported_at": (NIGHT - timedelta(hours=49)).isoformat()}
+    chain.plan({"case": newer}, store, CITY, NIGHT, [SHELTER], [VOLUNTEER])
+    chain.plan({"case": old}, store, CITY, NIGHT, [SHELTER], [VOLUNTEER])
+
+    resp = cases_api.list_cases(store, NIGHT + timedelta(hours=2))
+    listed = json.loads(resp["body"])["cases"]
+    assert [c["case_id"] for c in listed] == ["h2-2", "h1-1"]
+    first, claimed = listed
+    assert first["claimed_by"] is None and first["claimed_by_name"] is None and first["current_tier"] is None
+    assert claimed["claimed_by"] == "volunteer#v1" and claimed["claimed_by_name"] == "Gurudwara seva"
+    assert claimed["current_tier"] == "volunteer" and claimed["lat"] == 28.6608 and claimed["people"] == 2
+    assert "offers" not in claimed and "tiers" not in claimed
+
+
+def test_responders_with_coordinates_are_stored_without_floats():
+    team = Responder(id="rescue_team#cluster-3", tier="rescue_team", name="Van", lat=28.66, lon=77.22, radius_m=2500)
+    stored = cases.to_dynamo({"responders": [team.to_dict()], "nested": {"x": 1.5}})
+
+    def floats(v):
+        if isinstance(v, float):
+            return True
+        if isinstance(v, dict):
+            return any(floats(x) for x in v.values())
+        if isinstance(v, list):
+            return any(floats(x) for x in v)
+        return False
+
+    assert not floats(stored)
+    assert stored["responders"][0]["lat"] == Decimal("28.66")

@@ -34,9 +34,9 @@ A report that starts a new hot episode opens a case and a Step Functions run ([s
 
 After 20 minutes the reporter is asked whether the person is still there, unless someone has taken the case.
 
-Each responder gets a one-time claim code (stored hashed). `POST /cases/{id}/claim` lets exactly one responder take a case, and `POST /cases/{id}/outcome` lets only that responder close it. `GET /outbox` (IAM) shows every message the chain would have sent. Contacts from public lists are never messaged automatically.
+Each responder gets a one-time claim code (stored hashed). `POST /cases/{id}/claim` lets exactly one responder take a case, and `POST /cases/{id}/outcome` lets only that responder close it. `GET /outbox` (operators) shows every message the chain would have sent. Contacts from public lists are never messaged automatically.
 
-Volunteers sign up through Cognito and manage their profile at `/volunteers/me`. Their phone number is taken only from Cognito's verified claim. A volunteer is never offered a case, and so never sees a location, until an operator records which partner organisation vouches for them (`POST /volunteers/{id}/approval`, IAM only). Approval survives profile edits and can be revoked with `DELETE` on the same path. `GET /volunteers` (IAM) lists everyone, unapproved first.
+Volunteers sign up through Cognito and manage their profile at `/volunteers/me`. Their phone number is taken only from Cognito's verified claim. A volunteer is never offered a case, and so never sees a location, until an operator records which partner organisation vouches for them (`POST /volunteers/{id}/approval`, operators only). Approval survives profile edits and can be revoked with `DELETE` on the same path. `GET /volunteers` (operators) lists everyone, unapproved first.
 
 Data sources and caveats:
 
@@ -51,7 +51,25 @@ Data sources and caveats:
 - fixed English and Hindi instructions, with "call 112" first when someone is unresponsive or injured, and the rescue-van step only during van hours;
 - up to three nearest shelters of the right kind (women and family shelters for women and children) that had free beds last night, with the caretaker's phone number.
 
-`GET /hotspots` needs a SigV4-signed request (IAM), because hotspots show where vulnerable people sleep. Raw reports are deleted by DynamoDB TTL after 7 days.
+`GET /hotspots` is for operators only, because hotspots show where vulnerable people sleep. Raw reports are deleted by DynamoDB TTL after 7 days.
+
+### API
+
+Operator routes need a Cognito ID token (`Authorization: <id token>`) from a user in the `operators` group; anyone else gets 403. Volunteer routes need any signed-in user's ID token. The rest are public.
+
+| Route | Who | Returns |
+|---|---|---|
+| `POST /reports` | public | hotspot, case id, instructions, nearest shelters |
+| `GET /shelters` | public | every located shelter with last night's free beds, no contacts |
+| `GET /cases/{id}/status` | public | status, tier being asked, outcome, whether the reporter was asked to recheck, and a timeline that says what kind of responder acted but never who, nor where |
+| `POST /cases/{id}/view` | responder with a claim code | the case, its location and nearest shelters; changes nothing |
+| `POST /cases/{id}/claim` | responder with a claim code | the case, with `you_claimed` |
+| `POST /cases/{id}/outcome` | the responder who claimed it | the closed case |
+| `PUT`, `GET`, `DELETE /volunteers/me` | signed-in user | own volunteer profile |
+| `GET /hotspots`, `GET /cases`, `GET /outbox`, `GET /volunteers` | operators | hotspots, cases from the last 48 hours (newest first), outbox, volunteers |
+| `POST`, `DELETE /volunteers/{id}/approval` | operators | approve or revoke a volunteer; the operator's email is recorded |
+
+`python scripts/web_env.py` writes `web/.env.local` (API URL, Cognito ids and the browser map key) from the deployed stack. To make someone an operator, add their Cognito user to the group: `aws cognito-idp admin-add-user-to-group --user-pool-id <VolunteerUserPoolId> --username <email> --group-name operators`; they must sign in again to get a token with the group.
 
 ### Shelter locations
 

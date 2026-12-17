@@ -14,6 +14,7 @@ CASE_TTL_DAYS = 30
 OUTBOX_TTL_DAYS = 7
 OUTCOMES = ("taken_to_shelter", "helped_on_spot", "refused_help", "not_found", "ambulance", "other")
 MAX_NOTE = 300
+RECHECK_EVENT = "asked reporter to recheck"
 
 
 def new_code() -> str:
@@ -26,6 +27,17 @@ def code_hash(code: str) -> str:
 
 def code_matches(code: str, stored_hash: str) -> bool:
     return hmac.compare_digest(code_hash(code), stored_hash)
+
+
+def to_dynamo(value):
+    """DynamoDB's Python client rejects floats anywhere in an item, including inside nested maps."""
+    if isinstance(value, float):
+        return _dec(value)
+    if isinstance(value, dict):
+        return {k: to_dynamo(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [to_dynamo(v) for v in value]
+    return value
 
 
 def _dec(x: float) -> Decimal:
@@ -76,7 +88,7 @@ class CaseStore:
                 {
                     "name": t["name"],
                     "wait_seconds": t["wait_seconds"],
-                    "responders": [r.to_dict() for r in t["responders"]],
+                    "responders": [to_dynamo(r.to_dict()) for r in t["responders"]],
                 }
                 for t in tiers
             ],
@@ -119,6 +131,40 @@ class CaseStore:
             Key=self.key(case_id), UpdateExpression="SET outcome_token = :t", ExpressionAttributeValues={":t": token}
         )
 
+    def mark_rechecked(self, case_id: str, now: datetime) -> bool:
+        """Flags the case for the reporter's status page; False if it is no longer open."""
+        from botocore.exceptions import ClientError
+
+        try:
+            self.table.update_item(
+                Key=self.key(case_id),
+                UpdateExpression="SET recheck_due = :y, timeline = list_append(timeline, :e)",
+                ConditionExpression="#s = :open",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":y": True,
+                    ":open": "open",
+                    ":e": [{"at": now.isoformat(), "event": RECHECK_EVENT}],
+                },
+            )
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
+    def all_cases(self) -> list[dict]:
+        from boto3.dynamodb.conditions import Key
+
+        kwargs = {"KeyConditionExpression": Key("pk").eq(self.pk) & Key("sk").begins_with("CASE#")}
+        items = []
+        while True:
+            page = self.table.query(**kwargs)
+            items.extend(page["Items"])
+            if "LastEvaluatedKey" not in page:
+                return items
+            kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
     def transition(self, case_id: str, from_status: str, to_status: str, now: datetime, event: str, **fields) -> bool:
         from botocore.exceptions import ClientError
 
@@ -144,19 +190,21 @@ class CaseStore:
     def outbox(self, case_id: str, to: Responder | dict, kind: str, en: str, hi: str, now: datetime, **extra) -> None:
         to = to.to_dict() if isinstance(to, Responder) else to
         self.table.put_item(
-            Item={
-                "pk": self.pk,
-                "sk": f"OUTBOX#{now.isoformat()}#{uuid.uuid4().hex[:8]}",
-                "case_id": case_id,
-                "kind": kind,
-                "to": to,
-                "en": en,
-                "hi": hi,
-                "status": "not_sent" if to.get("channel", "outbox") == "outbox" else "queued",
-                "created_at": now.isoformat(),
-                "expires_at": int((now + timedelta(days=OUTBOX_TTL_DAYS)).timestamp()),
-            }
-            | extra
+            Item=to_dynamo(
+                {
+                    "pk": self.pk,
+                    "sk": f"OUTBOX#{now.isoformat()}#{uuid.uuid4().hex[:8]}",
+                    "case_id": case_id,
+                    "kind": kind,
+                    "to": to,
+                    "en": en,
+                    "hi": hi,
+                    "status": "not_sent" if to.get("channel", "outbox") == "outbox" else "queued",
+                    "created_at": now.isoformat(),
+                    "expires_at": int((now + timedelta(days=OUTBOX_TTL_DAYS)).timestamp()),
+                }
+                | extra
+            )
         )
 
     def recent_outbox(self, limit: int = 50) -> list[dict]:

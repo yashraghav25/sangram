@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from common import auth, volunteers
 from common import city as cities
-from common import volunteers
 from common.responders import Responder
 
 MAX_PARTNER = 100
@@ -155,7 +155,7 @@ def _response(status: int, body: dict | None = None) -> dict:
 
 
 def claims_of(event: dict) -> dict | None:
-    claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    claims = auth.claims(event)
     return claims if claims.get("sub") else None
 
 
@@ -193,10 +193,6 @@ def delete_profile(claims: dict, store: Store) -> dict:
     return _response(204)
 
 
-def _caller(event: dict) -> str:
-    return event.get("requestContext", {}).get("authorizer", {}).get("iam", {}).get("userArn") or "unknown"
-
-
 def approve(event: dict, store: Store, now: datetime) -> dict:
     sub = event["pathParameters"]["volunteer_id"]
     try:
@@ -210,7 +206,7 @@ def approve(event: dict, store: Store, now: datetime) -> dict:
         return _response(
             400, {"error": f"partner must be the vouching organisation's name, up to {MAX_PARTNER} characters"}
         )
-    if not store.set_approval(sub, " ".join(partner.split()), _caller(event), now):
+    if not store.set_approval(sub, " ".join(partner.split()), auth.operator_name(auth.claims(event)), now):
         return _response(404, {"error": "no volunteer profile with that id"})
     return _response(200, profile_view(store.get(sub)) | {"id": sub})
 
@@ -226,8 +222,6 @@ def list_volunteers(store: Store) -> dict:
     return _response(200, {"volunteers": views})
 
 
-# Operator routes sit behind the AWS_IAM authorizer in template.yaml; API Gateway
-# rejects unsigned calls before they reach this function.
 OPERATOR_ROUTES = {
     "GET /volunteers": lambda e, s, now: list_volunteers(s),
     "POST /volunteers/{volunteer_id}/approval": approve,
@@ -238,7 +232,9 @@ OPERATOR_ROUTES = {
 def handler(event, context):
     route = event.get("routeKey")
     claims = claims_of(event)
-    if route not in OPERATOR_ROUTES and claims is None:
+    if route in OPERATOR_ROUTES and (refused := auth.operator_refusal(event)):
+        return _response(refused[0], {"error": refused[1]})
+    if claims is None:
         return _response(401, {"error": "sign in required"})
     city_id = os.environ["CITY_ID"]
     city = cities.load(city_id)

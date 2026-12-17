@@ -217,8 +217,11 @@ def test_stored_volunteers_feed_covering():
     assert [(r.id, r.tier, r.phone) for r in found] == [("user-1", "volunteer", "+919800000001")]
 
 
-def operator(route, volunteer_id, body=None):
-    e = {"routeKey": route, "pathParameters": {"volunteer_id": volunteer_id}}
+OPERATOR = {"sub": "op-1", "email": "operator@example.org", "cognito:groups": "[operators]"}
+
+
+def operator(route, volunteer_id, body=None, claims=OPERATOR):
+    e = event(route, claims) | {"pathParameters": {"volunteer_id": volunteer_id}}
     if body is not None:
         e["body"] = json.dumps(body)
     return e
@@ -244,6 +247,7 @@ def test_operator_approval_then_revoke():
     )
     assert resp["statusCode"] == 200
     assert json.loads(resp["body"])["approved_by"] == "Partner NGO"
+    assert store.items["user-1"]["approved_via"] == "operator@example.org"
     assert [r.id for r in store.approved_volunteers()] == ["user-1"]
     assert app.revoke(operator("DELETE /volunteers/{volunteer_id}/approval", "user-1"), store)["statusCode"] == 204
     assert store.approved_volunteers() == []
@@ -270,3 +274,22 @@ def test_approval_needs_a_partner_name(body):
 def test_approving_unknown_volunteer_is_404():
     event = operator("POST /volunteers/{volunteer_id}/approval", "nobody", {"partner": "Partner NGO"})
     assert app.approve(event, FakeStore(), NIGHT)["statusCode"] == 404
+
+
+def test_approval_without_email_claim_records_operator_sub():
+    store = FakeStore()
+    put(store, PROFILE)
+    claims = {"sub": "op-2", "cognito:groups": "[operators]"}
+    app.approve(
+        operator("POST /volunteers/{volunteer_id}/approval", "user-1", {"partner": "NGO"}, claims), store, NIGHT
+    )
+    assert store.items["user-1"]["approved_via"] == "op-2"
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["GET /volunteers", "POST /volunteers/{volunteer_id}/approval", "DELETE /volunteers/{volunteer_id}/approval"],
+)
+def test_operator_routes_refuse_volunteers(route):
+    assert app.handler(operator(route, "user-1", claims=VERIFIED), None)["statusCode"] == 403
+    assert app.handler(operator(route, "user-1", claims={}), None)["statusCode"] == 401

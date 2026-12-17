@@ -42,6 +42,10 @@ def needs(flags: frozenset[str]) -> set[str]:
     return {"men", "general"}
 
 
+def _approximate(where: dict) -> bool:
+    return where["precision"] != "street" or where["needs_review"]
+
+
 def nearest(items: list[dict], geo: dict, lat: float, lon: float, flags: frozenset[str], limit: int = 3) -> list[dict]:
     wanted = needs(flags)
     out = []
@@ -59,7 +63,7 @@ def nearest(items: list[dict], geo: dict, lat: float, lon: float, flags: frozens
                 "distance_m": round(distance_m(lat, lon, where["lat"], where["lon"])),
                 "lat": where["lat"],
                 "lon": where["lon"],
-                "location_approximate": where["precision"] != "street" or where["needs_review"],
+                "location_approximate": _approximate(where),
                 "free_beds_last_night": int(free),
                 "occupancy_night": item.get("last_night_date"),
                 "reported_at": item.get("last_reported_at"),
@@ -68,3 +72,30 @@ def nearest(items: list[dict], geo: dict, lat: float, lon: float, flags: frozens
         )
     out.sort(key=lambda s: s["distance_m"])
     return out[:limit]
+
+
+def summaries(items: list[dict], geo: dict) -> list[dict]:
+    """Every located shelter, for the public map: no caretaker contacts."""
+    out = []
+    for item in items:
+        where = geo.get(item["ns_code"])
+        if where is None:
+            continue
+        free, capacity = item.get("free_beds_last_night"), item.get("capacity")
+        out.append(
+            {
+                "ns_code": item["ns_code"],
+                "name": item["name"],
+                "kind": kind(item["name"]),
+                "category": item.get("category", ""),
+                "lat": where["lat"],
+                "lon": where["lon"],
+                "location_approximate": _approximate(where),
+                "capacity": None if capacity is None else int(capacity),
+                "free_beds_last_night": None if free is None else int(free),
+                "occupancy_night": item.get("last_night_date"),
+                "reported_at": item.get("last_reported_at"),
+            }
+        )
+    out.sort(key=lambda s: s["ns_code"])
+    return out
