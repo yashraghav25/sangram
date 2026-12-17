@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Sangram - getting people sleeping out on cold nights to a shelter bed
+
+Parameters:
+  CityId:
+    Type: String
+    Default: delhi
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    CodeUri: src/
+    Timeout: 60
+    MemorySize: 512
+    Environment:
+      Variables:
+        CITY_ID: !Ref CityId
+
+Resources:
+  SnapshotBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  SheltersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  IngestOccupancyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: ingest_occupancy.app.handler
+      Environment:
+        Variables:
+          SNAPSHOT_BUCKET: !Ref SnapshotBucket
+          SHELTERS_TABLE: !Ref SheltersTable
+      Policies:
+        - S3WritePolicy:
+            BucketName: !Ref SnapshotBucket
+        - DynamoDBWritePolicy:
+            TableName: !Ref SheltersTable
+      Events:
+        # Shelters file the previous night's count through the morning,
+        # so pull once after most reports are in and again before the vans go out.
+        DailyPulls:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 15,20 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+
+Outputs:
+  SnapshotBucketName:
+    Value: !Ref SnapshotBucket
+  SheltersTableName:
+    Value: !Ref SheltersTable

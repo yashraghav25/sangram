@@ -1,0 +1,25 @@
+{
+  "id": "delhi",
+  "name": "Delhi",
+  "timezone": "Asia/Kolkata",
+  "centre": { "lat": 28.6139, "lon": 77.209 },
+  "emergency_number": "112",
+  "occupancy_source": {
+    "type": "dusib",
+    "url": "https://www.delhishelterboard.in/occupancy-report/"
+  },
+  "shelter_helpline": {
+    "name": "DUSIB Shelter Homes Control Room",
+    "phone": "14461"
+  },
+  "rescue_vans": {
+    "operator": "DUSIB",
+    "hours": { "start": "22:00", "end": "04:00" }
+  },
+  "fallback_authority": {
+    "name": "Municipal Corporation of Delhi",
+    "scheme": "DAY-NULM Scheme of Shelter for Urban Homeless"
+  },
+  "report_hot_minutes": 45,
+  "reporter_recheck_minutes": 20
+}
