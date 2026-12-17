@@ -22,6 +22,7 @@ class FakeStore:
         self.city_id = "delhi"
         self.items: dict[str, dict] = {}
         self.reports: list = []
+        self.cases: list = []
         self._shelters = list(shelter_items)
         self.conflicts = conflicts
 
@@ -30,6 +31,9 @@ class FakeStore:
 
     def shelter_items(self):
         return self._shelters
+
+    def start_case(self, case):
+        self.cases.append(case)
 
     def save_report(self, r, hotspot_id):
         self.reports.append((r, hotspot_id))
@@ -164,6 +168,27 @@ def test_accepts_base64_body_from_api_gateway():
     assert app.post_report(event, FakeStore(), CITY, NIGHT)["statusCode"] == 201
 
 
+def test_rejects_nan_coordinates():
+    event = {"routeKey": "POST /reports", "body": '{"lat": NaN, "lon": 77.2}'}
+    assert app.post_report(event, FakeStore(), CITY, NIGHT)["statusCode"] == 400
+
+
 def test_rejects_non_json_body():
     event = {"routeKey": "POST /reports", "body": "lat=1"}
     assert app.post_report(event, FakeStore(), CITY, NIGHT)["statusCode"] == 400
+
+
+def test_new_hotspot_starts_case_and_hot_merge_does_not():
+    store = FakeStore()
+    first = json.loads(post(store, OLD_DELHI_STATION)["body"])
+    second = json.loads(post(store, OLD_DELHI_STATION, NIGHT + timedelta(minutes=10))["body"])
+    assert first["case_id"] and second["case_id"] is None
+    assert [c["case_id"] for c in store.cases] == [first["case_id"]]
+
+
+def test_report_after_hotspot_cools_starts_new_case():
+    store = FakeStore()
+    post(store, OLD_DELHI_STATION)
+    later = json.loads(post(store, {**OLD_DELHI_STATION, "flags": ["injured"]}, NIGHT + timedelta(hours=2))["body"])
+    assert later["case_id"]
+    assert store.cases[-1]["flags"] == ["injured"]

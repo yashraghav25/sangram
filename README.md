@@ -20,7 +20,28 @@ On the night of 16 Dec 2026, Delhi's 382 night shelters reported 6,165 people ag
 |---|---|
 | DUSIB occupancy ingest (parser, S3 snapshots, DynamoDB shelters) | Deployed in ap-southeast-2, runs 3 PM and 8 PM IST; first run stored 382 shelters |
 | Report intake and hotspots (`POST /reports`, `GET /hotspots`) | Deployed; bystander instructions in English and Hindi |
-| Responder chain, web app, voice | Not started |
+| Responder chain (Step Functions, claim and outcome API, volunteer registry, gap letter) | Deployed; nothing is sent yet, every message goes to an outbox |
+| Web app, voice | Not started |
+
+### Responder chain
+
+A report that starts a new hot episode opens a case and a Step Functions run ([statemachine/responder_chain.asl.json](statemachine/responder_chain.asl.json)). The case is offered tier by tier, each tier waiting for a claim before the next is asked:
+
+1. Caretakers of the two nearest suitable shelters (contacts from DUSIB's occupancy report). For someone unresponsive or injured, the control room is told in this tier too and every wait is halved.
+2. Registered volunteers whose area and hours cover the spot.
+3. DUSIB rescue teams near the spot during van hours (10 PM–4 AM), and the control room.
+4. If nobody claims it, the municipal body. Where Sangram has no shelter feed or rescue vans for a city (see [src/cities/lucknow.json](src/cities/lucknow.json)), the reporter gets a cited "gap letter" to send themselves.
+
+After 20 minutes the reporter is asked whether the person is still there, unless someone has taken the case.
+
+Each responder gets a one-time claim code (stored hashed). `POST /cases/{id}/claim` lets exactly one responder take a case, and `POST /cases/{id}/outcome` lets only that responder close it. `GET /outbox` (IAM) shows every message the chain would have sent. Contacts from public lists are never messaged automatically.
+
+Volunteers sign up through Cognito and manage their profile at `/volunteers/me`. Their phone number is taken only from Cognito's verified claim.
+
+Data sources and caveats:
+
+- **Rescue teams:** [src/cities/delhi_rescue_teams.json](src/cities/delhi_rescue_teams.json) is transcribed from DUSIB's scanned *Rescue-Teams-2026-27.pdf* (13 teams; clusters 1, 2 and 8 have none listed). The source CSV is [scripts/data/delhi_rescue_teams_2026-27.csv](scripts/data/delhi_rescue_teams_2026-27.csv) and should be checked against the scan.
+- **Gap letter:** its citations are in [src/common/gap_letter.py](src/common/gap_letter.py). DAY-NULM ended on 30 Sep 2024, and the letter says so.
 
 ### Report intake
 

@@ -1,0 +1,116 @@
+{
+  "Comment": "Sangram responder chain: offer a case tier by tier until someone claims it, then wait for the outcome.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "Plan",
+  "States": {
+    "Plan": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${ChainFunctionArn}",
+        "Payload": { "action": "plan", "case": "{% $states.input %}" }
+      },
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "MaxAttempts": 3 }],
+      "Assign": {
+        "caseId": "{% $states.result.Payload.case_id %}",
+        "tiers": "{% $states.result.Payload.tiers %}",
+        "recheckSeconds": "{% $states.result.Payload.recheck_seconds %}"
+      },
+      "Next": "Respond"
+    },
+    "Respond": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "StartLadder",
+          "States": {
+            "StartLadder": {
+              "Type": "Pass",
+              "Assign": { "i": 0 },
+              "Next": "HasTier"
+            },
+            "HasTier": {
+              "Type": "Choice",
+              "Choices": [{ "Condition": "{% $i < $count($tiers) %}", "Next": "Offer" }],
+              "Default": "Unanswered"
+            },
+            "Offer": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+              "Arguments": {
+                "FunctionName": "${ChainFunctionArn}",
+                "Payload": {
+                  "action": "offer",
+                  "case_id": "{% $caseId %}",
+                  "tier_index": "{% $i %}",
+                  "token": "{% $states.context.Task.Token %}"
+                }
+              },
+              "TimeoutSeconds": "{% $tiers[$i].wait_seconds %}",
+              "Catch": [
+                { "ErrorEquals": ["States.Timeout"], "Assign": { "i": "{% $i + 1 %}" }, "Next": "HasTier" }
+              ],
+              "Next": "AwaitOutcome"
+            },
+            "AwaitOutcome": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+              "Arguments": {
+                "FunctionName": "${ChainFunctionArn}",
+                "Payload": {
+                  "action": "await_outcome",
+                  "case_id": "{% $caseId %}",
+                  "token": "{% $states.context.Task.Token %}"
+                }
+              },
+              "TimeoutSeconds": 10800,
+              "Assign": { "outcome": "{% $states.result %}" },
+              "Catch": [
+                { "ErrorEquals": ["States.Timeout"], "Assign": { "outcome": { "outcome": "no_update" } }, "Next": "Close" }
+              ],
+              "Next": "Close"
+            },
+            "Close": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${ChainFunctionArn}",
+                "Payload": { "action": "close", "case_id": "{% $caseId %}", "outcome": "{% $outcome %}" }
+              },
+              "End": true
+            },
+            "Unanswered": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${ChainFunctionArn}",
+                "Payload": { "action": "unanswered", "case_id": "{% $caseId %}" }
+              },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "WaitForRecheck",
+          "States": {
+            "WaitForRecheck": {
+              "Type": "Wait",
+              "Seconds": "{% $recheckSeconds %}",
+              "Next": "Recheck"
+            },
+            "Recheck": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${ChainFunctionArn}",
+                "Payload": { "action": "recheck", "case_id": "{% $caseId %}" }
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "End": true
+    }
+  }
+}

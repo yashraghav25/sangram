@@ -1,0 +1,15 @@
+{
+  "id": "lucknow",
+  "name": "Lucknow",
+  "timezone": "Asia/Kolkata",
+  "centre": { "lat": 26.8467, "lon": 80.9462 },
+  "radius_km": 20,
+  "emergency_number": "112",
+  "fallback_authority": {
+    "name": "Lucknow Municipal Corporation",
+    "name_hi": "लखनऊ नगर निगम",
+    "scheme": "DAY-NULM Scheme of Shelter for Urban Homeless"
+  },
+  "report_hot_minutes": 45,
+  "reporter_recheck_minutes": 20
+}

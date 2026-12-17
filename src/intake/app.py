@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import time
 import uuid
@@ -32,6 +33,8 @@ def parse_report(body: dict, city: dict, now: datetime) -> hotspots.Report:
         lat, lon = float(body["lat"]), float(body["lon"])
     except (KeyError, TypeError, ValueError):
         raise BadRequest("lat and lon are required numbers") from None
+    if not (math.isfinite(lat) and math.isfinite(lon)):
+        raise BadRequest("lat and lon are required numbers")
     centre = city["centre"]
     if distance_m(lat, lon, centre["lat"], centre["lon"]) > city["radius_km"] * 1000:
         raise BadRequest(f"location is outside {city['name']}")
@@ -156,6 +159,17 @@ class Store:
         _shelter_cache[self.city_id] = (time.monotonic(), items)
         return items
 
+    def start_case(self, case: dict) -> None:
+        import boto3
+
+        sfn = boto3.client("stepfunctions")
+        try:
+            sfn.start_execution(
+                stateMachineArn=os.environ["RESPONDER_CHAIN_ARN"], name=case["case_id"], input=json.dumps(case)
+            )
+        except sfn.exceptions.ExecutionAlreadyExists:
+            pass
+
     def save_report(self, r: hotspots.Report, hotspot_id: str) -> None:
         self.reports.put_item(
             Item={
@@ -193,19 +207,33 @@ class Store:
             raise
 
 
-def record(store: Store, report: hotspots.Report, hot_minutes: int) -> tuple[hotspots.Hotspot, bool]:
+def record(store: Store, report: hotspots.Report, hot_minutes: int) -> tuple[hotspots.Hotspot, hotspots.Hotspot | None]:
+    """Returns the updated hotspot and the state it was in before this report (None if new)."""
     for _ in range(UPDATE_ATTEMPTS):
         match = hotspots.nearest_within(store.hotspots(), report.lat, report.lon)
         if match is None:
             h = hotspots.start(report, uuid.uuid4().hex[:12])
             if store.put_hotspot(h, None):
-                return h, False
+                return h, None
         else:
             merged = hotspots.merge(match, report, hot_minutes)
             merged = replace(merged, version=match.version + 1)
             if store.put_hotspot(merged, match.version):
-                return merged, True
+                return merged, match
     raise RuntimeError("hotspot kept changing under concurrent reports")
+
+
+def case_input(case_id: str, h: hotspots.Hotspot, report: hotspots.Report) -> dict:
+    return {
+        "case_id": case_id,
+        "hotspot_id": h.id,
+        "lat": report.lat,
+        "lon": report.lon,
+        "people": h.people,
+        "flags": sorted(h.flags),
+        "landmark": h.landmark,
+        "reported_at": report.at.isoformat(),
+    }
 
 
 def _response(status: int, body: dict) -> dict:
@@ -231,8 +259,15 @@ def post_report(event: dict, store: Store, city: dict, now: datetime) -> dict:
         return _response(400, {"error": "body must be JSON with lat and lon"})
 
     hot_minutes = city["report_hot_minutes"]
-    h, merged = record(store, report, hot_minutes)
+    h, before = record(store, report, hot_minutes)
     store.save_report(report, h.id)
+
+    # A report that lands on a hotspot that is still hot joins the case
+    # already running for it instead of paging everyone again.
+    case_id = None
+    if before is None or hotspots.status(before, report.at, hot_minutes).state != "hot":
+        case_id = f"{h.id}-{int(report.at.timestamp())}"
+        store.start_case(case_input(case_id, h, report))
 
     nearby = shelters.nearest(
         store.shelter_items(), shelters.locations(store.city_id), report.lat, report.lon, report.flags
@@ -241,7 +276,8 @@ def post_report(event: dict, store: Store, city: dict, now: datetime) -> dict:
         201,
         {
             "report_id": report.id,
-            "hotspot": hotspot_view(h, now, hot_minutes) | {"merged_with_earlier_reports": merged},
+            "hotspot": hotspot_view(h, now, hot_minutes) | {"merged_with_earlier_reports": before is not None},
+            "case_id": case_id,
             "instructions": instructions.build(report.flags, nearby, city, now),
             "shelters": nearby,
         },

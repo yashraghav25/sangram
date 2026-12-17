@@ -92,13 +92,22 @@ Resources:
     Properties:
       Auth:
         EnableIamAuthorizer: true
+        Authorizers:
+          # No AuthorizationScopes: the web app must send the ID token, which has no
+          # scopes but is the only Cognito token carrying phone_number(_verified).
+          VolunteerJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${VolunteerUserPool}"
+              audience:
+                - !Ref VolunteerUserPoolClient
       DefaultRouteSettings:
         ThrottlingBurstLimit: 20
         ThrottlingRateLimit: 5
       CorsConfiguration:
         AllowOrigins: ["*"]
-        AllowMethods: [GET, POST]
-        AllowHeaders: [content-type]
+        AllowMethods: [GET, POST, PUT, DELETE]
+        AllowHeaders: [content-type, authorization]
 
   IntakeFunction:
     Type: AWS::Serverless::Function
@@ -109,11 +118,14 @@ Resources:
         Variables:
           REPORTS_TABLE: !Ref ReportsTable
           SHELTERS_TABLE: !Ref SheltersTable
+          RESPONDER_CHAIN_ARN: !Ref ResponderChain
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ReportsTable
         - DynamoDBReadPolicy:
             TableName: !Ref SheltersTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt ResponderChain.Name
       Events:
         PostReport:
           Type: HttpApi
@@ -132,6 +144,221 @@ Resources:
             Auth:
               Authorizer: AWS_IAM
 
+  VolunteersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  VolunteerSmsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cognito-idp.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Sub "${AWS::StackName}-volunteer-sms"
+      Policies:
+        - PolicyName: CognitoSendSms
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: "*"
+
+  VolunteerUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+      UsernameAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: phone_number
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+      AutoVerifiedAttributes: [phone_number]
+      # Keeps the old verified number (and SMS alerts) until a changed number is confirmed.
+      UserAttributeUpdateSettings:
+        AttributesRequireVerificationBeforeUpdate: [phone_number]
+      VerificationMessageTemplate:
+        SmsMessage: "Your Sangram volunteer code is {####}"
+      SmsConfiguration:
+        SnsCallerArn: !GetAtt VolunteerSmsRole.Arn
+        ExternalId: !Sub "${AWS::StackName}-volunteer-sms"
+        SnsRegion: !Ref AWS::Region
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireUppercase: false
+          RequireSymbols: false
+          TemporaryPasswordValidityDays: 3
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_phone_number
+            Priority: 1
+          - Name: verified_email
+            Priority: 2
+      MfaConfiguration: "OFF"
+
+  VolunteerUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref VolunteerUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      ReadAttributes: [email, email_verified, phone_number, phone_number_verified]
+      # Listed explicitly so the client can never write the *_verified flags that decide who gets SMS.
+      WriteAttributes: [email, phone_number]
+      IdTokenValidity: 1
+      AccessTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        IdToken: hours
+        AccessToken: hours
+        RefreshToken: days
+
+  VolunteersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: volunteers.app.handler
+      Timeout: 15
+      Environment:
+        Variables:
+          VOLUNTEERS_TABLE: !Ref VolunteersTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VolunteersTable
+      Events:
+        PutMyProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /volunteers/me
+            Method: PUT
+            Auth:
+              Authorizer: VolunteerJwt
+        GetMyProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /volunteers/me
+            Method: GET
+            Auth:
+              Authorizer: VolunteerJwt
+        DeleteMyProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /volunteers/me
+            Method: DELETE
+            Auth:
+              Authorizer: VolunteerJwt
+
+  ResponderChain:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine/responder_chain.asl.json
+      DefinitionSubstitutions:
+        ChainFunctionArn: !GetAtt ChainFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ChainFunction
+
+  # SendTaskSuccess is granted on "*" because naming ResponderChain here
+  # would make the function depend on the state machine that depends on it.
+  ChainFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: chain.app.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          REPORTS_TABLE: !Ref ReportsTable
+          SHELTERS_TABLE: !Ref SheltersTable
+          VOLUNTEERS_TABLE: !Ref VolunteersTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ReportsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SheltersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref VolunteersTable
+        - Statement:
+            - Effect: Allow
+              Action: states:SendTaskSuccess
+              Resource: "*"
+
+  CasesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: cases.app.handler
+      Timeout: 15
+      Environment:
+        Variables:
+          REPORTS_TABLE: !Ref ReportsTable
+          SHELTERS_TABLE: !Ref SheltersTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ReportsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SheltersTable
+        - Statement:
+            - Effect: Allow
+              Action: states:SendTaskSuccess
+              Resource: "*"
+      Events:
+        # Claim and outcome are authorised by the one-time code each responder
+        # was offered, so responders need no account.
+        ClaimCase:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /cases/{case_id}/claim
+            Method: POST
+        CaseOutcome:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /cases/{case_id}/outcome
+            Method: POST
+        GetOutbox:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /outbox
+            Method: GET
+            Auth:
+              Authorizer: AWS_IAM
+
 Outputs:
   SnapshotBucketName:
     Value: !Ref SnapshotBucket
@@ -143,3 +370,13 @@ Outputs:
     Value: !Ref IntakeFunction
   ApiUrl:
     Value: !Sub "https://${IntakeApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+  ResponderChainArn:
+    Value: !Ref ResponderChain
+  ChainFunctionName:
+    Value: !Ref ChainFunction
+  VolunteersTableName:
+    Value: !Ref VolunteersTable
+  VolunteerUserPoolId:
+    Value: !Ref VolunteerUserPool
+  VolunteerUserPoolClientId:
+    Value: !Ref VolunteerUserPoolClient
