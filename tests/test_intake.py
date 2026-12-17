@@ -1,0 +1,169 @@
+import base64
+import json
+from datetime import datetime, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from common import city as cities
+from common import shelters
+from intake import app
+
+IST = ZoneInfo("Asia/Kolkata")
+NIGHT = datetime(2026, 12, 17, 23, 30, tzinfo=IST)
+DAY = datetime(2026, 12, 17, 15, 0, tzinfo=IST)
+CITY = cities.load("delhi")
+OLD_DELHI_STATION = {"lat": 28.6608, "lon": 77.2269}
+
+
+class FakeStore:
+    def __init__(self, shelter_items=(), conflicts=0):
+        self.city_id = "delhi"
+        self.items: dict[str, dict] = {}
+        self.reports: list = []
+        self._shelters = list(shelter_items)
+        self.conflicts = conflicts
+
+    def hotspots(self):
+        return [app.item_to_hotspot(i) for i in self.items.values()]
+
+    def shelter_items(self):
+        return self._shelters
+
+    def save_report(self, r, hotspot_id):
+        self.reports.append((r, hotspot_id))
+
+    def put_hotspot(self, h, expected_version):
+        if self.conflicts:
+            self.conflicts -= 1
+            return False
+        current = self.items.get(h.id)
+        if expected_version is None and current is not None:
+            return False
+        if expected_version is not None and (current is None or current["version"] != expected_version):
+            return False
+        self.items[h.id] = app.hotspot_to_item("delhi", h)
+        return True
+
+
+def shelter_item(code, name, free):
+    return {
+        "ns_code": code,
+        "name": name,
+        "free_beds_last_night": Decimal(free),
+        "last_night_date": "2026-12-16",
+        "last_reported_at": "2026-12-17T07:53:36",
+        "contacts": [{"role": "Agency", "organisation": "X", "person": "Y", "phone": "9000000000"}],
+    }
+
+
+def post(store, body, now=NIGHT):
+    return app.post_report({"routeKey": "POST /reports", "body": json.dumps(body)}, store, CITY, now)
+
+
+def test_rejects_location_outside_city():
+    resp = post(FakeStore(), {"lat": 19.07, "lon": 72.87})
+    assert resp["statusCode"] == 400
+    assert "outside Delhi" in json.loads(resp["body"])["error"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"lon": 77.2},
+        {**OLD_DELHI_STATION, "people": 0},
+        {**OLD_DELHI_STATION, "people": True},
+        {**OLD_DELHI_STATION, "flags": ["drunk"]},
+    ],
+)
+def test_rejects_bad_input(body):
+    assert post(FakeStore(), body)["statusCode"] == 400
+
+
+def test_second_nearby_report_joins_first_hotspot():
+    store = FakeStore()
+    first = json.loads(post(store, OLD_DELHI_STATION)["body"])
+    second = json.loads(post(store, {"lat": 28.6612, "lon": 77.2271}, NIGHT + timedelta(minutes=10))["body"])
+    assert second["hotspot"]["id"] == first["hotspot"]["id"]
+    assert second["hotspot"]["merged_with_earlier_reports"]
+    assert second["hotspot"]["reports"] == 2
+    assert len(store.items) == 1
+
+
+def test_concurrent_update_is_retried():
+    store = FakeStore(conflicts=2)
+    resp = post(store, OLD_DELHI_STATION)
+    assert resp["statusCode"] == 201
+    assert len(store.items) == 1
+
+
+def test_unresponsive_person_gets_112_first():
+    body = json.loads(post(FakeStore(), {**OLD_DELHI_STATION, "flags": ["unresponsive"]})["body"])
+    assert body["instructions"][0]["id"] == "call_emergency"
+    assert "112" in body["instructions"][0]["en"]
+
+
+def test_rescue_van_step_only_during_van_hours():
+    night = [s["id"] for s in json.loads(post(FakeStore(), OLD_DELHI_STATION)["body"])["instructions"]]
+    day = [s["id"] for s in json.loads(post(FakeStore(), OLD_DELHI_STATION, DAY)["body"])["instructions"]]
+    assert "rescue_van" in night
+    assert "rescue_van" not in day and "helpline" in day
+
+
+def test_nearest_shelter_matches_who_needs_it():
+    items = [
+        shelter_item("011", "Fatehpuri Old Delhi Railway Station", 5),
+        shelter_item("191", "Kabir Basti near Subzi Mandi Police Station (Women)", 3),
+        shelter_item("001", "Delhi Gate (GF)-Handicapped, (FF & SF)-Children Drug Rehabilitation Centre", 40),
+    ]
+    store = FakeStore(items)
+    man = json.loads(post(store, OLD_DELHI_STATION)["body"])["shelters"]
+    woman = json.loads(post(store, {**OLD_DELHI_STATION, "flags": ["woman"]})["body"])["shelters"]
+    assert [s["ns_code"] for s in man] == ["011"]
+    assert [s["ns_code"] for s in woman] == ["191"]
+    assert woman[0]["caretaker_phone"] == "9000000000"
+
+
+def test_full_shelters_are_skipped():
+    store = FakeStore([shelter_item("011", "Fatehpuri Old Delhi Railway Station", 0)])
+    body = json.loads(post(store, OLD_DELHI_STATION)["body"])
+    assert body["shelters"] == []
+    assert "nearest_shelter" not in [s["id"] for s in body["instructions"]]
+
+
+def test_hotspot_list_orders_hot_before_fading():
+    store = FakeStore()
+    post(store, OLD_DELHI_STATION, NIGHT - timedelta(hours=2))
+    post(store, {"lat": 28.6400, "lon": 77.2100}, NIGHT)
+    listed = json.loads(app.get_hotspots(store, CITY, NIGHT + timedelta(minutes=5))["body"])["hotspots"]
+    assert [h["state"] for h in listed] == ["hot", "fading"]
+
+
+@pytest.mark.parametrize(
+    "name,kind",
+    [
+        ("Anand Vihar -2 (Female)", "women"),
+        ("Munirka (Family)", "family"),
+        ("Bangla Sahib for Male", "men"),
+        ("IHBAS Mental Hospital-1 near GTB Hospital", "special"),
+        ("Old Hanuman Mandir-1", "general"),
+    ],
+)
+def test_shelter_kind(name, kind):
+    assert shelters.kind(name) == kind
+
+
+def test_children_need_family_shelter():
+    assert shelters.needs(frozenset({"children", "woman"})) == {"family"}
+
+
+def test_accepts_base64_body_from_api_gateway():
+    raw = base64.b64encode(json.dumps(OLD_DELHI_STATION).encode()).decode()
+    event = {"routeKey": "POST /reports", "body": raw, "isBase64Encoded": True}
+    assert app.post_report(event, FakeStore(), CITY, NIGHT)["statusCode"] == 201
+
+
+def test_rejects_non_json_body():
+    event = {"routeKey": "POST /reports", "body": "lat=1"}
+    assert app.post_report(event, FakeStore(), CITY, NIGHT)["statusCode"] == 400

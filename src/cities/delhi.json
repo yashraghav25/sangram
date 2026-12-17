@@ -3,6 +3,7 @@
   "name": "Delhi",
   "timezone": "Asia/Kolkata",
   "centre": { "lat": 28.6139, "lon": 77.209 },
+  "radius_km": 40,
   "emergency_number": "112",
   "occupancy_source": {
     "type": "dusib",

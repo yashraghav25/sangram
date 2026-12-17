@@ -19,14 +19,27 @@ On the night of 16 Dec 2026, Delhi's 382 night shelters reported 6,165 people ag
 | Piece | State |
 |---|---|
 | DUSIB occupancy ingest (parser, S3 snapshots, DynamoDB shelters) | Deployed in ap-southeast-2, runs 3 PM and 8 PM IST; first run stored 382 shelters |
-| Report intake, hotspots, responder chain, web app, voice | Not started |
+| Report intake and hotspots (`POST /reports`, `GET /hotspots`) | Deployed; bystander instructions in English and Hindi |
+| Responder chain, web app, voice | Not started |
 
-Shelter locations are names only in the DUSIB report; geocoding is still to do.
+### Report intake
+
+`POST /reports` takes `{"lat", "lon", "people", "flags", "landmark"}`, where flags come from `woman`, `children`, `elderly`, `injured`, `unresponsive` and `no_blanket`. It returns:
+
+- the hotspot the report joined: reports within 150 m merge, a hotspot stays hot for 45 minutes and then fades, and one seen on two or more nights is marked recurring;
+- fixed English and Hindi instructions, with "call 112" first when someone is unresponsive or injured, and the rescue-van step only during van hours;
+- up to three nearest shelters of the right kind (women and family shelters for women and children) that had free beds last night, with the caretaker's phone number.
+
+`GET /hotspots` needs a SigV4-signed request (IAM), because hotspots show where vulnerable people sleep. Raw reports are deleted by DynamoDB TTL after 7 days.
+
+### Shelter locations
+
+The DUSIB report only names shelters. `scripts/geocode_shelters.py` geocodes them with Amazon Location Service (`IntendedUse: Storage`) into [src/cities/delhi_shelters_geo.json](src/cities/delhi_shelters_geo.json): 333 at street level, 49 at area or locality level, and 59 flagged `needs_review`. Shelters that are not street-level, or are flagged, are shown to bystanders as "approximate location". Who a shelter is for (women, family, men, special) is read from its name, since DUSIB publishes no type field.
 
 ## Run the tests
 
 ```
-uvx pytest
+uvx --with tzdata pytest
 ```
 
 ## Deploy
