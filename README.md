@@ -1,59 +1,338 @@
 # Sangram
 
-Getting people who sleep outside on cold nights to a shelter bed. Built for WeMakeDevs × AWS Winter Hacks (Dec 17–20, 2026). Demo city: Delhi.
+**Delhi has empty shelter beds and people freezing outside. Sangram connects the two, one cold night at a time.**
 
-## Why
+[![AWS SAM](https://img.shields.io/badge/AWS%20SAM-infrastructure%20as%20code-F2A541?style=flat-square&logo=amazonaws&logoColor=white)](template.yaml)
+[![Step Functions](https://img.shields.io/badge/AWS%20Step%20Functions-responder%20chain-F2A541?style=flat-square&logo=amazonaws&logoColor=white)](statemachine/responder_chain.asl.json)
+[![Amazon Location](https://img.shields.io/badge/Amazon%20Location-dark%20map%20%2B%20geocoding-F2A541?style=flat-square&logo=amazonaws&logoColor=white)](scripts/geocode_shelters.py)
+[![Amplify](https://img.shields.io/badge/Amplify%20Gen%203-hosting-F2A541?style=flat-square&logo=awsamplify&logoColor=white)](web/amplify.jsonc)
+[![Tests](https://img.shields.io/badge/tests-151%20passing-7FB89A?style=flat-square)](tests)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8FA3B0?style=flat-square)](LICENSE)
+[![Languages](https://img.shields.io/badge/Hindi%20%2B%20English-bilingual-8FA3B0?style=flat-square)](web/DESIGN.md)
 
-On the night of 16 Dec 2026, Delhi's 382 night shelters reported 6,165 people against a listed capacity of 20,940 beds ([DUSIB occupancy report](https://www.delhishelterboard.in/occupancy-report/)). Last winter an NGO counted 474 deaths of homeless people in 56 days ([NHRC notice](https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2097653&reg=48&lang=2)). The beds, rescue vans and a helpline already exist. Sangram is the coordination layer between a bystander who sees someone in the cold and the people who can get them to a bed.
+> It is 11:42 PM and 7°C outside Old Delhi railway station. You walk past a man asleep on the pavement with no blanket. You want to help, but you don't know who to call, whether a shelter nearby has room, or whether anyone will actually come.
+>
+> You open Sangram, tap two buttons, and in a few seconds you know: the **Fatehpuri shelter is 150 m away and had 131 free beds last night**, here is the caretaker's number, here is what to do right now. Behind the scenes, the caretaker has already been asked to come. If no one answers in 8 minutes, approved volunteers nearby are asked. Then the DUSIB rescue vans.
 
-## How it works (target design)
-
-1. **A report is a lead, not an address.** It stays "hot" for about 45 minutes, then shows "last seen X ago" with fading confidence. Nearby reports merge into hotspots (stations, mandis, flyovers), and vans search an area.
-2. **The bystander gets instructions at once:** offer a blanket, the nearest suitable shelter and its phone number, and call 112 if the person is unresponsive or confused.
-3. **Responders, nearest first:** the bystander, the shelter caretaker, volunteers registered for the area, DUSIB's rescue vans and control room (10 PM–4 AM), then the municipal body.
-4. **A city is a config file** ([src/cities](src/cities)). Where a city has no shelter or van, the fallback ends in a "gap letter" citing the DAY-NULM shelter scheme, which residents send themselves.
-5. **Personal data stays in India (planned):** photos, voice and exact locations go only to models in ap-south-1. Not yet verified: the backend runs in ap-southeast-2, and Bedrock calls from ap-south-1 are still to be tested.
-
-## Status
-
-| Piece | State |
+| | |
 |---|---|
-| DUSIB occupancy ingest (parser, S3 snapshots, DynamoDB shelters) | Deployed in ap-southeast-2, runs 3 PM and 8 PM IST; first run stored 382 shelters |
-| Report intake and hotspots (`POST /reports`, `GET /hotspots`) | Deployed; bystander instructions in English and Hindi |
-| Responder chain (Step Functions, claim and outcome API, volunteer registry, gap letter) | Deployed; nothing is sent yet, every message goes to an outbox |
-| Web app, voice | Not started |
+| **Live site** | [preview-wj5n--sangram.amplify.app](https://preview-wj5n--sangram.amplify.app) (real DUSIB data, real backend) |
+| **Operator console** | [/console](https://preview-wj5n--sangram.amplify.app/console) (Cognito sign-in, operators group only) |
+| **Design** | [web/DESIGN.md](web/DESIGN.md), the "Sodium light" design contract |
+| **Built for** | WeMakeDevs × AWS **Winter Hacks** (17–20 Dec 2026), Bharat Builds Tour event 03 |
 
-### Responder chain
+![Sangram operator console: hotspots glow like sodium streetlamps over a dark map of Delhi and fade as they go cold, with open cases in the right rail](docs/screenshots/console-map.png)
 
-A report that starts a new hot episode opens a case and a Step Functions run ([statemachine/responder_chain.asl.json](statemachine/responder_chain.asl.json)). The case is offered tier by tier, each tier waiting for a claim before the next is asked:
+## The problem
 
-1. Caretakers of the two nearest suitable shelters (contacts from DUSIB's occupancy report). For someone unresponsive or injured, the control room is told in this tier too and every wait is halved.
-2. Registered volunteers whose area and hours cover the spot.
-3. DUSIB rescue teams near the spot during van hours (10 PM–4 AM), and the control room.
-4. If nobody claims it, the municipal body. Where Sangram has no shelter feed or rescue vans for a city (see [src/cities/lucknow.json](src/cities/lucknow.json)), the reporter gets a cited "gap letter" to send themselves.
+| | Delhi, winter 2026 | Source |
+|---|---|---|
+| 🛏️ | **6,165 people** slept in Delhi's 382 night shelters on 16 Dec 2026, against **20,940 beds** | [DUSIB occupancy report](https://www.delhishelterboard.in/occupancy-report/), published daily |
+| 🥶 | **474 homeless people died** in 56 days of the previous winter, by one NGO's count | [NHRC notice](https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2097653&reg=48&lang=2) |
+| 🚐 | Rescue vans run **10 PM – 4 AM**, a helpline (**14461**) and a reporting app already exist | [DUSIB shelter homes](https://delhishelterboard.in/main/?page_id=3346) |
 
-After 20 minutes the reporter is asked whether the person is still there, unless someone has taken the case.
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'pie1':'#8FA3B0','pie2':'#F2A541','pieTitleTextColor':'#8FA3B0','pieSectionTextColor':'#1E2A33','pieLegendTextColor':'#8FA3B0','pieStrokeColor':'#1E2A33'}}}%%
+pie showData title Delhi's night-shelter beds, night of 16 Dec 2026
+  "Empty" : 14775
+  "Occupied" : 6165
+```
 
-Each responder gets a one-time claim code (stored hashed). `POST /cases/{id}/claim` lets exactly one responder take a case, and `POST /cases/{id}/outcome` lets only that responder close it. `GET /outbox` (operators) shows every message the chain would have sent. Contacts from public lists are never messaged automatically.
+The beds, the vans and the helpline exist. What is missing is the **coordination** between a passer-by who sees someone in the cold and the people who can get them to a bed. Sangram is that layer.
 
-Volunteers sign up through Cognito and manage their profile at `/volunteers/me`. Their phone number is taken only from Cognito's verified claim. A volunteer is never offered a case, and so never sees a location, until an operator records which partner organisation vouches for them (`POST /volunteers/{id}/approval`, operators only). Approval survives profile edits and can be revoked with `DELETE` on the same path. `GET /volunteers` (operators) lists everyone, unapproved first.
+## What it does
 
-Data sources and caveats:
+![Five phone screens: the Hindi-first report, the 112-first result for someone not responding, the nearest shelter with 131 free beds, the responder's case with a map, and an approved volunteer's profile](docs/screenshots/phones.png)
 
-- **Rescue teams:** [src/cities/delhi_rescue_teams.json](src/cities/delhi_rescue_teams.json) is transcribed from DUSIB's scanned *Rescue-Teams-2026-27.pdf* (13 teams; clusters 1, 2 and 8 have none listed). The source CSV is [scripts/data/delhi_rescue_teams_2026-27.csv](scripts/data/delhi_rescue_teams_2026-27.csv) and should be checked against the scan.
-- **Gap letter:** its citations are in [src/common/gap_letter.py](src/common/gap_letter.py). DAY-NULM ended on 30 Sep 2024, and the letter says so.
+| Who | Screen | What they get |
+|---|---|---|
+| **Passer-by** | [`/`](https://preview-wj5n--sangram.amplify.app) | Hindi first. Two taps to report: where (GPS, or pick on the map), how many people, what they noticed. Back in seconds: **call 112 first** if someone isn't responding, else the nearest shelter of the right kind with last night's free beds, the caretaker's number, and fixed steps. A live line shows who is being asked. |
+| **Caretaker, volunteer or rescue team** | `/case/:id` | A one-time link. See the spot on the map, tap **"हम जा रहे हैं / I'll go"** (exactly one responder can take it), get a checklist, report how it ended. |
+| **Control room operator** | `/console` | The city at a glance: reports glow like streetlamps and fog over as they go cold. Open cases, the outbox of every message the chain would send, and volunteer approvals. |
+| **NGO, gurudwara, student group** | `/volunteer` | Sign up with a verified phone, draw the area and hours you can cover. **You never see a location until a partner organisation approves you.** |
 
-### Report intake
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/report-danger-flags.png" alt="Report form with Not responding selected and a call-112 prompt"></td>
+<td width="25%"><img src="docs/screenshots/report-result.png" alt="Result: Fatehpuri shelter 150 m away with 131 free beds last night"></td>
+<td width="25%"><img src="docs/screenshots/responder-outcome.png" alt="Responder checklist and outcome choices after taking the case"></td>
+<td width="25%"><img src="docs/screenshots/volunteer-intro.png" alt="Volunteer intro explaining why partner approval is required"></td>
+</tr>
+<tr>
+<td align="center"><sub>Danger flags bring 112 forward, before sending</sub></td>
+<td align="center"><sub>Nearest shelter, free beds, what to do</sub></td>
+<td align="center"><sub>Responder checklist and outcome</sub></td>
+<td align="center"><sub>Volunteers: approval before any location</sub></td>
+</tr>
+</table>
 
-`POST /reports` takes `{"lat", "lon", "people", "flags", "landmark"}`, where flags come from `woman`, `children`, `elderly`, `injured`, `unresponsive` and `no_blanket`. It returns:
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/console-outbox.png" alt="Console outbox: offers to a caretaker and the control room, each marked Not sent, with a copyable responder link"></td>
+<td width="50%"><img src="docs/screenshots/console-volunteers.png" alt="Console volunteer approvals, unapproved first, with a partner organisation field"></td>
+</tr>
+<tr>
+<td align="center"><sub>Outbox: every message the chain would send, in English and Hindi, never sent automatically</sub></td>
+<td align="center"><sub>Volunteer approvals on behalf of a partner organisation</sub></td>
+</tr>
+</table>
 
-- the hotspot the report joined: reports within 150 m merge, a hotspot stays hot for 45 minutes and then fades, and one seen on two or more nights is marked recurring;
-- fixed English and Hindi instructions, with "call 112" first when someone is unresponsive or injured, and the rescue-van step only during van hours;
-- up to three nearest shelters of the right kind (women and family shelters for women and children) that had free beds last night, with the caretaker's phone number.
+<sub>Screenshots use the app's built-in demo data (dev mode, `?demo`); names and phone numbers in them are fictional. The live site runs on real DUSIB data.</sub>
 
-`GET /hotspots` is for operators only, because hotspots show where vulnerable people sleep. Raw reports are deleted by DynamoDB TTL after 7 days.
+## One report, start to finish
 
-### API
+```mermaid
+sequenceDiagram
+    autonumber
+    actor B as Passer-by
+    participant W as Sangram web<br/>(Amplify)
+    participant API as API Gateway<br/>+ Lambda
+    participant DB as DynamoDB
+    participant SF as Step Functions<br/>responder chain
+    actor C as Shelter caretaker
+    B->>W: "Someone out in the cold" + location + flags
+    W->>API: POST /reports
+    API->>DB: merge into a hotspot (within 150 m)
+    API->>SF: new hot episode → open a case
+    API-->>W: nearest shelter, free beds, 112 if urgent
+    W-->>B: what to do right now (Hindi + English)
+    SF->>DB: offer to tier 1 with one-time claim codes
+    Note over SF,C: Outbox only: an operator forwards the link.<br/>No public contact is messaged automatically.
+    C->>W: opens /case/… link, taps "I'll go"
+    W->>API: POST /cases/{id}/claim
+    API->>DB: conditional write: exactly one claimer
+    API->>SF: resume the waiting step (task token)
+    loop every 20 s
+        W->>API: GET /cases/{id}/status
+        API-->>W: "A shelter caretaker is on the way"
+    end
+    C->>W: "Taken to a shelter"
+    W->>API: POST /cases/{id}/outcome
+    API->>SF: close the case
+```
+
+## How the responder chain escalates
+
+Each tier is a Step Functions `waitForTaskToken` with its own timeout. A claim from any tier resumes the workflow; silence moves it down a tier.
+
+```mermaid
+flowchart TD
+    R(["New hot report"]) --> U{"Unresponsive<br/>or injured?"}
+    U -- yes --> T1U["<b>Tier 1</b><br/>2 nearest shelter caretakers<br/>+ DUSIB control room<br/>waits halved"]
+    U -- no --> T1["<b>Tier 1</b><br/>caretakers of the 2 nearest<br/>suitable shelters with free beds<br/>8 min"]
+    T1 & T1U -->|no claim| T2["<b>Tier 2</b><br/>approved volunteers whose<br/>area and hours cover the spot<br/>10 min"]
+    T2 -->|no claim| T3["<b>Tier 3</b><br/>DUSIB rescue teams nearby<br/>10 PM – 4 AM<br/>+ control room · 15 min"]
+    T3 -->|no claim| M["<b>Municipal body</b><br/>+ a cited gap letter where the city<br/>has no shelter feed or vans"]
+    T1 & T1U & T2 & T3 -->|someone claims| A["Await outcome<br/>up to 3 h"] --> X(["Case closed"])
+    R -.->|after 20 min, if still open| Q["Ask the reporter:<br/>are they still there?"]
+
+    classDef sodium fill:#F2A541,stroke:#231705,color:#231705
+    classDef ember fill:#E2553A,stroke:#2A0D06,color:#2A0D06
+    classDef fog fill:#273641,stroke:#8FA3B0,color:#DCE6EC
+    classDef moss fill:#7FB89A,stroke:#1E2A33,color:#1E2A33
+    class R,T1,T2,T3 sodium
+    class U,T1U ember
+    class M,Q,A fog
+    class X moss
+```
+
+## A report is a lead, not an address
+
+People sleeping out move, and the same spots fill night after night. So a report fades instead of staying "true" forever, and nearby reports merge into one hotspot.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Hot: first report
+    Hot --> Hot: another report within 150 m
+    Hot --> Fading: 45 min with no new report
+    Fading --> Hot: new report
+    Fading --> Quiet: halves hourly, quiet below 10%
+    Quiet --> Hot: new report, new case
+    Quiet --> Recurring: seen on 2+ nights
+    Recurring --> Hot: new report
+```
+
+On the console map this is literal: a hot report is a bright sodium glow, a fading one dims, a quiet one is a grey dot that stays visible only if people sleep there often.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph g_people["People"]
+        direction LR
+        B["Passer-by"]
+        RS["Caretaker / volunteer /<br/>rescue team"]
+        OP["Control-room operator"]
+    end
+
+    subgraph g_web["Web · AWS Amplify Gen 3"]
+        WEB["React app<br/>Hindi-first, Sodium light"]
+        MAP["Amazon Location<br/>dark map tiles"]
+    end
+
+    subgraph g_api["API · Amazon API Gateway HTTP API"]
+        COG["Amazon Cognito<br/>JWT authorizer<br/>operators group"]
+        L1["λ intake<br/>reports · hotspots · shelters"]
+        L2["λ cases<br/>status · view · claim · outcome · outbox"]
+        L3["λ volunteers<br/>profiles · approvals"]
+    end
+
+    subgraph g_chain["Responder chain"]
+        SF["AWS Step Functions<br/>tier ladder · task tokens"]
+        L4["λ chain<br/>plan · offer · recheck · close"]
+    end
+
+    subgraph g_data["Data"]
+        D1[("DynamoDB<br/>shelters")]
+        D2[("DynamoDB<br/>hotspots · cases · outbox<br/>TTL 7–30 days")]
+        D3[("DynamoDB<br/>volunteers")]
+        S3[("S3<br/>daily snapshots")]
+    end
+
+    subgraph g_feed["Daily feed"]
+        EB["EventBridge Scheduler<br/>3 PM + 8 PM IST"]
+        L5["λ ingest"]
+        DUSIB[("DUSIB occupancy<br/>report, 382 shelters")]
+    end
+
+    B & RS & OP --> WEB
+    WEB -.-> MAP
+    WEB --> COG --> L1 & L2 & L3
+    L1 --> D1 & D2
+    L1 -- new case --> SF
+    SF <--> L4
+    L4 --> D2 & D1 & D3
+    L2 -- resume task token --> SF
+    L2 --> D2
+    L3 --> D3
+    EB --> L5 -- fetch --> DUSIB
+    L5 --> D1 & S3
+
+    classDef aws fill:#273641,stroke:#F2A541,color:#DCE6EC
+    classDef store fill:#1E2A33,stroke:#8FA3B0,color:#DCE6EC
+    classDef person fill:#F2A541,stroke:#231705,color:#231705
+    class WEB,MAP,COG,L1,L2,L3,SF,L4,EB,L5 aws
+    class D1,D2,D3,S3,DUSIB store
+    class B,RS,OP person
+    style g_people fill:#F4F7F9,stroke:#8FA3B0
+    style g_web fill:#F4F7F9,stroke:#8FA3B0
+    style g_api fill:#F4F7F9,stroke:#8FA3B0
+    style g_chain fill:#F4F7F9,stroke:#8FA3B0
+    style g_data fill:#F4F7F9,stroke:#8FA3B0
+    style g_feed fill:#F4F7F9,stroke:#8FA3B0
+```
+
+## Where AWS fits
+
+Everything is defined in one SAM template ([template.yaml](template.yaml)), deployed with the open-source **AWS SAM CLI**, and runs pay-per-request: no servers, no NAT gateway, nothing billed while Delhi sleeps.
+
+| Service | Job in Sangram | Where |
+|---|---|---|
+| **AWS Lambda** (5 functions) | Ingest, report intake, responder-chain steps, case claims, volunteer registry | [src/](src) |
+| **Amazon API Gateway** (HTTP API) | Public, responder and operator routes; throttled to 5 req/s | [template.yaml](template.yaml) `IntakeApi` |
+| **AWS Step Functions** | The escalation ladder: per-tier timeouts from data, task tokens for claims, a parallel "still there?" branch | [statemachine/responder_chain.asl.json](statemachine/responder_chain.asl.json) |
+| **Amazon DynamoDB** | Shelters; hotspots, cases and outbox (TTL-expired); volunteers. Conditional writes make sure exactly one responder can claim a case | [src/common/cases.py](src/common/cases.py) |
+| **Amazon EventBridge Scheduler** | Pulls DUSIB's occupancy report at 3 PM and 8 PM IST | [template.yaml](template.yaml) `DailyPulls` |
+| **Amazon S3** | Raw and parsed snapshot of every pull, building a history of shelter occupancy | [src/ingest_occupancy/app.py](src/ingest_occupancy/app.py) |
+| **Amazon Cognito** | Volunteer sign-up with SMS-verified phone; `operators` group gates the console; JWT authorizer on the API | [src/common/auth.py](src/common/auth.py) |
+| **Amazon Location Service** | Dark "Monochrome" map tiles via a referer-restricted API key; Places geocoding of all 382 shelters (`IntendedUse: Storage`) | [web/src/map/SodiumMap.tsx](web/src/map/SodiumMap.tsx), [scripts/geocode_shelters.py](scripts/geocode_shelters.py) |
+| **AWS Amplify Hosting** (Gen 3) | Hosts the web app with an SPA fallback | [web/amplify.jsonc](web/amplify.jsonc) |
+| **Amazon SNS** | Sends Cognito's SMS verification codes | [template.yaml](template.yaml) `VolunteerSmsRole` |
+| **AWS IAM** | Least-privilege role per function; the SMS role is locked to this stack | [template.yaml](template.yaml) |
+| **Amazon CloudWatch Logs** | Every Lambda's logs; how the live end-to-end bug below was found | — |
+| **AWS SAM CLI** *(AWS open source)* | `sam build`, `sam deploy`, `sam validate --lint` | [template.yaml](template.yaml) |
+
+## The rules it holds
+
+1. **Code decides, nothing is generated.** Every instruction a bystander reads, including "call 112", is a fixed, reviewed template in Hindi and English ([src/common/instructions.py](src/common/instructions.py)). No model writes safety advice.
+2. **112 comes first.** If someone is not responding or injured, the call button is the first and only bright thing on screen, the control room is told in tier 1, and every wait is halved.
+3. **Nothing is sent automatically.** Every message the chain produces lands in an outbox an operator reads. Contacts from public lists (DUSIB caretakers, rescue teams) are never messaged by a machine.
+4. **Locations are need-to-know.** The hotspot map is for operators only. A responder sees a location only through a one-time claim code (stored hashed). The reporter's live status says *what kind* of responder is coming, never who or where.
+5. **Volunteers are vetted.** Anyone can sign up; no one is offered a case until an operator records which partner organisation vouches for them. A volunteer cannot approve themselves.
+6. **Never invent a location.** If GPS is off, the bystander picks the spot on the map (by tap, or by keyboard: pan and pin the centre mark). No fallback coordinates, ever.
+7. **Data expires.** Raw reports are deleted after 7 days, outbox messages after 7, cases after 30.
+8. **Honest numbers.** Free beds are "last night's, reported at 7:56 AM", shelter locations that are uncertain say "approximate location", and the gap letter cites a source for every claim.
+
+## Try it in two minutes
+
+**On the live site** (real data; reports reach the real outbox, which nobody is messaged from automatically):
+
+1. Open [the live site](https://preview-wj5n--sangram.amplify.app) on your phone and allow location, or tap the spot on the map.
+2. Choose how many people and what you noticed. Try **Not responding** and watch 112 move to the top.
+3. Tap **उनकी जगह भेजें / Send their location**. You get the nearest suitable shelter with last night's free beds and the live status of the case.
+
+**Every screen with demo data, no AWS account:**
+
+```bash
+cd web
+cp .env.example .env.local      # map falls back to plain fog without a key
+npm ci
+npm run dev
+```
+
+| Open | To see |
+|---|---|
+| `http://localhost:5173/?demo` | Bystander report (scenarios like `?demo=denied` or `?demo=noshelter,approx`, see [fixtures](web/src/screens/report/fixtures.ts)) |
+| `http://localhost:5173/case/demo?demo#r=caretaker%23011%23Agency&c=demo` | Responder page (`?demo=danger`, `taken`, `closed`…) |
+| `http://localhost:5173/console?demo` | Operator console with hotspots, outbox and volunteers |
+| `http://localhost:5173/volunteer?demo` | Volunteer sign-up; sign in as `approved@demo.test` / `winter-night-1` (demo only) |
+
+Demo mode exists only in `npm run dev`; it is compiled out of production builds.
+
+## What is built, and what is not
+
+| Part | State |
+|---|---|
+| DUSIB occupancy ingest, twice daily, 382 shelters | **Live** |
+| Report intake, hotspots, bilingual instructions, nearest shelters | **Live** |
+| Responder chain on Step Functions, claim codes, outcomes, recheck | **Live**, verified end to end on the deployed site |
+| Operator console, volunteer registry with partner approval | **Live** |
+| Web app on Amplify | **Live** (preview environment) |
+| Actually sending offers by SMS or WhatsApp | **Not built on purpose**: outbox only until partners agree to receive them |
+| Gap letter for cities without a shelter feed ([Lucknow config](src/cities/lucknow.json)) | **Built and tested**; the deployed stack serves Delhi only |
+| Voice reports and Bedrock-written summaries | **Not built**: Bedrock was not enabled on this account during the hackathon |
+| Real partner organisations approving volunteers | **Not yet**: the approval flow works, no partner has signed up |
+
+## Known limits
+
+- **Free beds are last night's.** DUSIB publishes occupancy for the previous night, reported through the morning. Sangram says when each number was reported and never claims a bed is free *now*.
+- **Shelter locations are geocoded from names.** DUSIB publishes names, not coordinates. 333 of 382 matched at street level; 64 are flagged for review and shown as "approximate location". Two clusters (7 and 14) still look spread out, so a few more are probably wrong.
+- **Shelter type comes from the name.** DUSIB has no field for women's, family or men's shelters; Sangram reads it from words like "Women" or "Family" in the name and treats the rest as general.
+- **Rescue teams are transcribed from a scanned PDF.** 13 teams; clusters 1, 2 and 8 list none. Two fields are marked uncertain in [the CSV](scripts/data/delhi_rescue_teams_2026-27.csv).
+- **SMS sign-up needs production SMS.** New AWS accounts can only text pre-verified numbers, and Indian carriers may need DLT registration.
+- **Two first reports at the same instant** can create two hotspots for one spot.
+- **Region.** The backend runs in ap-southeast-2 (Sydney), where this AWS account was set up. A production deployment for Delhi belongs in ap-south-1 (Mumbai).
+- **A bug the live test found.** Every new case failed to save once rescue teams joined the ladder (DynamoDB rejects Python floats). Unit tests use an in-memory store and missed it; an end-to-end run on the deployed site caught it, and it is fixed in [`aec60e9`](https://github.com/yashraghav25/sangram/commit/aec60e9).
+
+## Privacy
+
+- No account is needed to report. Nothing about the reporter is stored.
+- Raw reports (exact location and flags) are deleted after 7 days by DynamoDB TTL. Hotspots keep the spot's centre, a report count and the latest flags, never individual reports.
+- No photos, no names of the person in need, no illustrations of people.
+- Fonts are self-hosted, so a bystander's phone makes no third-party requests except map tiles (Amazon Location) and, if tapped, directions (Google Maps).
+
+## Run it
+
+```bash
+uvx --with tzdata pytest          # 151 backend tests
+sam build && sam deploy --guided  # deploy the backend
+python scripts/web_env.py         # write web/.env.local from the stack outputs
+cd web && npm ci && npm run build # build the web app
+aws amplifygen3 deploy --prebuilt # deploy it to Amplify
+```
+
+| Command | What |
+|---|---|
+| `uvx --with tzdata pytest` | Backend tests: parser, hotspots, ladder, chain, claims, auth, volunteers, gap letter |
+| `sam validate --lint` | Check the template |
+| `uvx --with boto3 python scripts/geocode_shelters.py --region ap-southeast-2` | Re-geocode shelters (skips ones already done) |
+| `uvx python scripts/build_rescue_teams.py` | Rebuild rescue teams from the transcribed CSV |
+| `node web/scripts/screenshots.mjs` | Regenerate these README screenshots from the dev server |
+| `aws cognito-idp admin-add-user-to-group … --group-name operators` | Make someone an operator |
+
+<details>
+<summary><b>API reference</b></summary>
 
 Operator routes need a Cognito ID token (`Authorization: <id token>`) from a user in the `operators` group; anyone else gets 403. Volunteer routes need any signed-in user's ID token. The rest are public.
 
@@ -61,35 +340,50 @@ Operator routes need a Cognito ID token (`Authorization: <id token>`) from a use
 |---|---|---|
 | `POST /reports` | public | hotspot, case id, instructions, nearest shelters |
 | `GET /shelters` | public | every located shelter with last night's free beds, no contacts |
-| `GET /cases/{id}/status` | public | status, tier being asked, outcome, whether the reporter was asked to recheck, and a timeline that says what kind of responder acted but never who, nor where |
+| `GET /cases/{id}/status` | public | status, tier being asked, outcome, recheck flag, a timeline that says what kind of responder acted but never who or where |
 | `POST /cases/{id}/view` | responder with a claim code | the case, its location and nearest shelters; changes nothing |
 | `POST /cases/{id}/claim` | responder with a claim code | the case, with `you_claimed` |
 | `POST /cases/{id}/outcome` | the responder who claimed it | the closed case |
 | `PUT`, `GET`, `DELETE /volunteers/me` | signed-in user | own volunteer profile |
-| `GET /hotspots`, `GET /cases`, `GET /outbox`, `GET /volunteers` | operators | hotspots, cases from the last 48 hours (newest first), outbox, volunteers |
+| `GET /hotspots`, `GET /cases`, `GET /outbox`, `GET /volunteers` | operators | hotspots, cases from the last 48 hours, outbox, volunteers |
 | `POST`, `DELETE /volunteers/{id}/approval` | operators | approve or revoke a volunteer; the operator's email is recorded |
 
-`python scripts/web_env.py` writes `web/.env.local` (API URL, Cognito ids and the browser map key) from the deployed stack. To make someone an operator, add their Cognito user to the group: `aws cognito-idp admin-add-user-to-group --user-pool-id <VolunteerUserPoolId> --username <email> --group-name operators`; they must sign in again to get a token with the group.
+`POST /reports` takes `{"lat", "lon", "people", "flags", "landmark"}`; flags come from `woman`, `children`, `elderly`, `injured`, `unresponsive`, `no_blanket`.
 
-### Shelter locations
+</details>
 
-The DUSIB report only names shelters. `scripts/geocode_shelters.py` geocodes them with Amazon Location Service (`IntendedUse: Storage`) into [src/cities/delhi_shelters_geo.json](src/cities/delhi_shelters_geo.json): 333 at street level, 49 at area or locality level, and 59 flagged `needs_review`. Shelters that are not street-level, or are flagged, are shown to bystanders as "approximate location". Who a shelter is for (women, family, men, special) is read from its name, since DUSIB publishes no type field.
+## Repository map
 
-## Run the tests
-
+```text
+template.yaml                    every AWS resource (SAM)
+statemachine/                    responder chain (Step Functions, JSONata)
+src/
+  ingest_occupancy/              DUSIB report parser + daily ingest Lambda
+  intake/                        reports, hotspots, shelters API
+  chain/                         responder-chain step Lambda
+  cases/                         status, view, claim, outcome, outbox API
+  volunteers/                    volunteer profiles and approvals API
+  common/                        hotspots, ladder, instructions, shelters, auth, gap letter
+  cities/                        city configs (Delhi, Lucknow), geocoded shelters, rescue teams
+scripts/                         geocoding, rescue-team build, web env
+tests/                           pytest suite (151 tests) + saved DUSIB page
+web/                             React app: see web/README.md
+docs/screenshots/                README images (regenerated by web/scripts/screenshots.mjs)
 ```
-uvx --with tzdata pytest
-```
 
-## Deploy
+## Data and credits
 
-Needs the AWS SAM CLI and an AWS account.
+- **Shelter occupancy and caretaker contacts:** [Delhi Urban Shelter Improvement Board](https://www.delhishelterboard.in/occupancy-report/), published daily. A copy of the 17 Dec 2026 page is kept in [tests/fixtures](tests/fixtures) for tests.
+- **Rescue teams:** DUSIB *Winter Rescue Teams & NGOs 2026-27* (scanned PDF), transcribed by hand.
+- **Map tiles and geocoding:** Amazon Location Service (© AWS, HERE).
+- **Typeface:** [Anek](https://github.com/EkType/Anek) by Ek Type (SIL Open Font License), self-hosted.
+- **Gap-letter citations:** PIB, Delhi SULM, Supreme Court proceedings; every one is listed with its URL in [src/common/gap_letter.py](src/common/gap_letter.py).
 
-```
-sam build
-sam deploy --guided
-```
+## AI tools used
 
-## Data
+- **Claude Code (Claude Opus 5.5)** was used throughout the hackathon: research, design, writing code and tests, deploying, and reviewing screens in a browser. Independent pieces (screens, backend routes, the rescue-team transcription, the gap letter's research) were built by parallel subagents and integrated and reviewed by hand.
+- **No AI runs in the product.** Every word a bystander or responder reads is a fixed template, by design.
 
-- Shelter occupancy and caretaker contacts: Delhi Urban Shelter Improvement Board, published daily. A copy of the 17 Dec 2026 page is kept in `tests/fixtures` for tests.
+## Licence
+
+Sangram's code is released under the [MIT licence](LICENSE). Data and third-party parts keep their own terms: DUSIB's published shelter and rescue-team data, the Anek typeface ([SIL Open Font License](https://github.com/EkType/Anek)), Amazon Location map data (© AWS, HERE), and the AWS agent skills in `.claude/skills` (Apache-2.0, see [SOURCES.md](.claude/skills/SOURCES.md)).

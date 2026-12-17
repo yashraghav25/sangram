@@ -15,7 +15,7 @@ const users = new Map<string, User>([
       profile: {
         name: "Harpreet Kaur",
         org_type: "gurudwara",
-        org: "Gurudwara Bangla Sahib langar seva",
+        org: "Neighbourhood langar seva (demo)",
         area: { lat: 28.6264, lon: 77.2091, radius_m: 2500 },
         hours: { start: "21:00", end: "05:00" },
         can_offer: ["blankets", "food", "transport"],
@@ -24,7 +24,7 @@ const users = new Map<string, User>([
         phone: "+919876543210",
         updated_at: "2026-12-14T22:41:00+05:30",
         approved: true,
-        approved_by: "Gurudwara Bangla Sahib",
+        approved_by: "Demo Partner Trust",
       },
     },
   ],
@@ -37,7 +37,7 @@ const users = new Map<string, User>([
       profile: {
         name: "Aman Verma",
         org_type: "student_group",
-        org: "Hansraj College NSS",
+        org: "College NSS unit (demo)",
         area: { lat: 28.6675, lon: 77.2285, radius_m: 800 },
         hours: { start: "22:00", end: "01:30" },
         can_offer: ["blankets"],

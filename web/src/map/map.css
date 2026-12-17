@@ -26,3 +26,13 @@
   color: var(--frost);
   font-family: var(--font);
 }
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--haze);
+  color: var(--lichen);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(0.85);
+}
