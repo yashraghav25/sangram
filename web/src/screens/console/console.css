@@ -11,6 +11,13 @@
   gap: var(--gap-5);
 }
 
+.c-gate-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-4);
+}
+
 .c-gate-title {
   font-size: var(--text-hero);
   font-stretch: var(--wider);
@@ -77,12 +84,12 @@
 
 .c-head {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  grid-template-areas: "brand nav stats actions";
+  grid-template-columns: auto auto 1fr auto auto;
+  grid-template-areas: "brand nav stats fresh actions";
   align-items: center;
   column-gap: var(--gap-6);
-  row-gap: var(--gap-3);
-  padding: var(--gap-3) var(--gap-5);
+  row-gap: var(--gap-2);
+  padding: var(--gap-2) var(--gap-5);
   border-bottom: 1px solid var(--mist);
 }
 
@@ -148,14 +155,21 @@
 }
 
 .c-stat-n {
-  font-size: var(--text-hero);
+  font-size: var(--text-title);
 }
 
 .c-stat-label {
-  max-width: 7.5em;
   font-size: var(--text-small);
   line-height: 1.2;
   color: var(--lichen);
+}
+
+.c-fresh {
+  grid-area: fresh;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+  justify-content: end;
 }
 
 .c-actions {
@@ -203,12 +217,12 @@
   cursor: progress;
 }
 
-@media (max-width: 1499px) {
+@media (max-width: 1599px) {
   .c-head {
     grid-template-columns: auto 1fr auto;
     grid-template-areas:
       "brand nav actions"
-      "stats stats stats";
+      "stats stats fresh";
   }
 
   .c-stats {
@@ -516,14 +530,63 @@
 .c-page {
   min-height: 0;
   overflow-y: auto;
-  padding: var(--gap-6) var(--gap-6) var(--gap-7);
+  padding: var(--gap-5) var(--gap-6) var(--gap-6);
+}
+
+/* The outbox index and the messages scroll on their own, so the case list
+   stays in view while a long letter is open. */
+.c-split {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.c-split > .c-outbox {
+  flex: 1;
+  min-height: 0;
+}
+
+.c-tally {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-1) var(--gap-5);
+  font-size: var(--text-small);
+  color: var(--lichen);
+}
+
+.c-tally-n {
+  font-size: var(--text-lead);
+  font-weight: 500;
+  font-stretch: var(--wider);
+  font-variant-numeric: tabular-nums;
+  color: var(--frost);
+}
+
+.c-tally [data-state="emailFailed"] .c-tally-n,
+.c-tally [data-state="smsFailed"] .c-tally-n {
+  color: var(--ember-text);
+}
+
+.c-tally [data-state="notSent"] .c-tally-n {
+  color: var(--sodium);
 }
 
 .c-page-intro {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-3);
-  margin-bottom: var(--gap-6);
+  gap: var(--gap-2);
+  margin-bottom: var(--gap-5);
+}
+
+.c-page-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gap-2) var(--gap-5);
 }
 
 .c-page-h {
@@ -531,19 +594,22 @@
 }
 
 .c-lede {
+  max-width: 80ch;
   color: var(--lichen);
 }
 
 .c-outbox {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--gap-6);
-  align-items: start;
 }
 
-.c-outbox-index {
-  position: sticky;
-  top: 0;
+.c-outbox-index,
+.c-outbox-groups {
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--gap-6);
 }
 
 .c-outbox-index a {
@@ -570,8 +636,8 @@
 .c-outbox-groups {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-7);
-  max-width: 880px;
+  gap: var(--gap-6);
+  max-width: 900px;
 }
 
 .c-group {
@@ -589,8 +655,8 @@
 .c-message {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-3);
-  padding: var(--gap-4) 0;
+  gap: var(--gap-2);
+  padding: var(--gap-3) 0;
   border-top: 1px solid var(--mist);
 }
 
@@ -632,9 +698,31 @@
   white-space: nowrap;
 }
 
+.c-sendstate[data-state="notSent"] {
+  border-color: var(--sodium);
+  color: var(--sodium);
+}
+
+.c-sendstate[data-state="emailed"],
+.c-sendstate[data-state="texted"] {
+  border-color: var(--mist);
+  color: var(--moss);
+}
+
+.c-sendstate[data-state="emailFailed"],
+.c-sendstate[data-state="smsFailed"] {
+  border-color: var(--ember);
+  color: var(--ember-text);
+}
+
 .c-sendstate[data-state="queued"] {
   border-color: var(--mist);
   color: var(--lichen);
+}
+
+.c-failed {
+  font-size: var(--text-small);
+  color: var(--ember-text);
 }
 
 .c-message-text {
@@ -708,12 +796,6 @@
   white-space: pre-wrap;
 }
 
-.c-letter-body[lang="hi"] {
-  padding-top: var(--gap-3);
-  border-top: 1px solid var(--mist);
-  color: var(--lichen);
-}
-
 .c-cite {
   font-size: 0.8em;
   vertical-align: 0.3em;
@@ -739,60 +821,99 @@
 }
 
 .c-vols {
-  max-width: 1080px;
-}
-
-.c-vol {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-  gap: var(--gap-6);
-  padding: var(--gap-5) 0;
-  border-top: 1px solid var(--mist);
-}
-
-.c-vol-name {
-  font-size: var(--text-lead);
-}
-
-.c-vol-facts {
-  display: grid;
-  grid-template-columns: 7em 1fr;
-  gap: var(--gap-1) var(--gap-4);
-  margin: var(--gap-3) 0 0;
+  width: 100%;
+  max-width: 1280px;
+  border-collapse: collapse;
   font-size: var(--text-small);
 }
 
-.c-vol-facts dt {
+.c-vols thead th {
+  padding: 0 var(--gap-5) var(--gap-2) 0;
+  font-weight: 400;
+  text-align: left;
+  color: var(--lichen);
+  white-space: nowrap;
+}
+
+.c-vol > tr:first-child > * {
+  padding: var(--gap-3) var(--gap-5) var(--gap-3) 0;
+  border-top: 1px solid var(--mist);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.c-vol > tr:first-child > :last-child {
+  padding-right: 0;
+}
+
+.c-vol-name,
+.c-cell-line,
+.c-vol-who .c-meta {
+  display: block;
+}
+
+.c-vol-name {
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--frost);
+}
+
+.c-cell-line[data-email="off"] {
   color: var(--lichen);
 }
 
-.c-vol-facts dd {
-  margin: 0;
+.c-vols .c-vol-num {
+  text-align: right;
+}
+
+.c-vol-cases {
+  font-size: var(--text-lead);
+  font-weight: 500;
+  font-stretch: var(--wider);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--sodium);
 }
 
 .c-vol-act {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--gap-3);
+  width: 1%;
+  white-space: nowrap;
 }
 
-.c-vol-act .c-form {
-  width: 100%;
-}
-
-.c-vol-act .btn {
-  align-self: flex-start;
-}
-
-.c-approved {
+.c-vol-state {
+  display: block;
+  margin-bottom: var(--gap-2);
+  font-weight: 500;
   color: var(--moss);
-  font-weight: 500;
 }
 
-.c-unapproved {
-  color: var(--frost);
-  font-weight: 500;
+.c-vol[data-blocked] .c-vol-state {
+  color: var(--ember-text);
+}
+
+.c-vol[data-blocked] > tr:first-child > :not(.c-vol-act),
+.c-vol[data-blocked] .c-vol-name,
+.c-vol[data-blocked] .c-vol-cases {
+  color: var(--lichen);
+}
+
+.c-vol-more > td {
+  padding: 0 0 var(--gap-4);
+}
+
+.c-blockform {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--gap-3);
+  margin-bottom: var(--gap-2);
+}
+
+.c-blockform .c-field {
+  flex: 1;
+  min-width: 280px;
+  max-width: 560px;
 }
 
 @media (max-width: 900px) {
@@ -811,12 +932,21 @@
     border-top: 1px solid var(--mist);
   }
 
-  .c-outbox,
-  .c-vol {
+  .c-outbox {
     grid-template-columns: 1fr;
   }
 
-  .c-outbox-index {
-    position: static;
+  .c-split {
+    overflow-y: auto;
+  }
+
+  .c-outbox-index,
+  .c-outbox-groups {
+    overflow: visible;
+  }
+
+  .c-vols {
+    display: block;
+    overflow-x: auto;
   }
 }

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { VolunteerProfile } from "../../api/types";
-import { Bi, Button, Note, Screen } from "../../ui";
+import { Bi, Button, LangToggle, Note, Screen, useLang } from "../../ui";
 import { Confirm, Forgot, Reset, SignIn, SignUp } from "./Account";
 import { type Backend, type CodeDestination, cognitoBackend } from "./backend";
-import { Status, TextLink, Title } from "./bits";
+import { Status, Title } from "./bits";
 import { apiProblem, t } from "./copy";
 import { ProfileForm } from "./ProfileForm";
 import { ProfileView } from "./ProfileView";
@@ -36,11 +36,14 @@ export default function Volunteer() {
   const [view, setView] = useState<View>({ name: "checking" });
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const [account, setAccount] = useState<string | null>(null);
+  const { lang } = useLang();
 
   async function loadProfile(b: Backend) {
     setView({ name: "loading" });
     try {
-      const profile = await b.myProfile();
+      const [user, profile] = await Promise.all([b.currentUser(), b.myProfile()]);
+      setAccount(user);
       setView(profile ? { name: "profile", profile } : { name: "form", existing: null });
     } catch (e) {
       const p = apiProblem(e);
@@ -80,26 +83,37 @@ export default function Volunteer() {
   const signedIn = SIGNED_IN.includes(view.name);
 
   return (
-    <Screen label="Sangram volunteers">
+    <Screen label={t.screen[lang]}>
       <div className="vol">
+        <header className="vol-top">
+          <p className="vol-brand">
+            <span lang="en">Sangram</span> <Bi text={t.role} />
+          </p>
+          <LangToggle />
+        </header>
         {DEMO && (
           <details className="vol-demo">
             <summary>
               <Bi text={t.demo} />
             </summary>
             <p lang="en" className="vol-demo-hint">
-              Sign in as approved@demo.test, pending@demo.test or new@demo.test with winter-night-1. Code 123456 (000000
-              expires). A phone ending 0000 fails SMS delivery; organisation name server-400 or server-500 makes the
-              save fail.
+              Password winter-night-1 for on@, pending@, off@, blocked@ and new@demo.test (email alerts on, waiting for
+              confirmation, off, offers stopped, no profile yet). off@ has an unverified email, so turning email alerts
+              on fails. Code 123456 (000000 expires); a phone ending 0000 fails SMS delivery; organisation name
+              server-400 or server-500 makes the save fail.
             </p>
           </details>
         )}
-        {backend ? <Body backend={backend} view={view} setView={setView} loadProfile={loadProfile} /> : <Checking />}
+        {backend ? (
+          <Body backend={backend} account={account} view={view} setView={setView} loadProfile={loadProfile} />
+        ) : (
+          <Checking />
+        )}
         {backend && signedIn && (
           <footer className="vol-footer">
             {signOutFailed && (
               <Note tone="danger">
-                <Bi text={{ hi: "साइन आउट नहीं हो पाया। फिर कोशिश करें।", en: "Signing out did not work. Try again." }} />
+                <Bi text={t.signOutFailed} />
               </Note>
             )}
             <Button block onClick={signOut} disabled={signingOut} busy={signingOut}>
@@ -122,11 +136,13 @@ function Checking() {
 
 function Body({
   backend,
+  account,
   view,
   setView,
   loadProfile,
 }: {
   backend: Backend;
+  account: string | null;
   view: View;
   setView: (v: View) => void;
   loadProfile: (b: Backend) => Promise<void>;
@@ -199,7 +215,7 @@ function Body({
     case "load-failed":
       return (
         <div className="vol-stack">
-          <Title text={{ hi: "प्रोफ़ाइल नहीं खुल पाई", en: "Your profile did not load" }} />
+          <Title text={t.loadFailed} />
           <div role="alert">
             <Note tone="danger">
               <Bi text={view.problem} />
@@ -208,7 +224,7 @@ function Body({
           <div className="vol-actions">
             {view.signInAgain ? (
               <Button variant="primary" block onClick={toSignIn}>
-                <Bi text={{ hi: "फिर से साइन इन करें", en: "Sign in again" }} />
+                <Bi text={t.signInAgain} />
               </Button>
             ) : (
               <Button variant="primary" block onClick={afterSignIn}>
@@ -223,10 +239,11 @@ function Body({
         <ProfileForm
           key={view.existing?.updated_at ?? "new"}
           existing={view.existing}
+          account={account}
           notice={view.notice}
           save={(p) => backend.saveProfile(p)}
           onSaved={(profile) =>
-            setView({ name: "profile", profile, notice: view.existing ? t.view.changesSaved : t.view.sentForApproval })
+            setView({ name: "profile", profile, notice: view.existing ? t.view.changesSaved : t.view.created })
           }
           onCancel={view.existing ? () => setView({ name: "profile", profile: view.existing! }) : undefined}
           onSignIn={toSignIn}
@@ -236,7 +253,9 @@ function Body({
       return (
         <ProfileView
           profile={view.profile}
+          account={account}
           notice={view.notice}
+          onRefresh={afterSignIn}
           remove={() => backend.deleteProfile()}
           onEdit={() => setView({ name: "form", existing: view.profile })}
           onDeleted={() => setView({ name: "form", existing: null, notice: t.form.deleted })}
@@ -248,42 +267,21 @@ function Body({
 
 function Intro({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => void }) {
   return (
-    <div className="vol-stack vol-intro">
+    <div className="vol-intro">
       <Title text={t.intro.title} />
       <p className="vol-lead">
-        <Bi text={t.intro.lead} />
+        <Bi text={t.intro.body} />
       </p>
-      <p>
-        <Bi text={t.intro.doing} />
+      <p className="vol-rule">
+        <Bi text={t.intro.safety} />
       </p>
-      <section className="vol-approval" aria-labelledby="vol-approval-title">
-        <h2 id="vol-approval-title">
-          <Bi text={t.intro.approvalTitle} />
-        </h2>
-        <p>
-          <Bi text={t.intro.approval} />
-        </p>
-        <p>
-          <Bi text={t.intro.why} />
-        </p>
-      </section>
-      <section aria-labelledby="vol-steps-title">
-        <h2 id="vol-steps-title">
-          <Bi text={t.intro.stepsTitle} />
-        </h2>
-        <ol className="vol-steps">
-          {t.intro.steps.map((s) => (
-            <li key={s.en}>
-              <Bi text={s} />
-            </li>
-          ))}
-        </ol>
-      </section>
-      <div className="vol-actions">
+      <div className="vol-actions vol-bottom">
         <Button variant="primary" block onClick={onCreate}>
           <Bi text={t.intro.create} />
         </Button>
-        <TextLink text={t.intro.haveAccount} onClick={onSignIn} />
+        <Button block onClick={onSignIn}>
+          <Bi text={t.intro.signIn} />
+        </Button>
       </div>
     </div>
   );

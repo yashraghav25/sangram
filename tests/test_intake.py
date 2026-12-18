@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from common import city as cities
-from common import shelters
+from common import photos, shelters
 from intake import app
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -218,3 +218,87 @@ def test_get_shelters_uses_geocoded_city_file():
     [listed] = json.loads(resp["body"])["shelters"]
     assert listed["ns_code"] == "011" and listed["location_approximate"] is False
     assert listed["occupancy_night"] == "2026-12-16" and "caretaker_phone" not in listed
+
+
+PHOTO_ID = "0123456789abcdef0123456789abcdef"
+
+
+def test_report_photo_is_kept_on_report_and_passed_to_case():
+    store = FakeStore()
+    body = json.loads(post(store, {**OLD_DELHI_STATION, "photo_id": PHOTO_ID})["body"])
+    assert body["case_id"]
+    assert store.reports[0][0].photo_id == PHOTO_ID
+    assert store.cases[0]["photo_id"] == PHOTO_ID
+    assert PHOTO_ID not in json.dumps(body)
+
+
+def test_report_without_photo_has_no_photo_in_case():
+    store = FakeStore()
+    post(store, OLD_DELHI_STATION)
+    assert "photo_id" not in store.cases[0]
+
+
+@pytest.mark.parametrize(
+    "photo_id",
+    [PHOTO_ID.upper(), PHOTO_ID[:-1], PHOTO_ID + "0", "../blurred/x", f"{PHOTO_ID}.jpg", 5, ""],
+)
+def test_rejects_photo_id_not_from_post_photos(photo_id):
+    resp = post(FakeStore(), {**OLD_DELHI_STATION, "photo_id": photo_id})
+    assert resp["statusCode"] == 400
+    assert "photo_id" in json.loads(resp["body"])["error"]
+
+
+class FakeS3:
+    class exceptions:
+        class ClientError(Exception):
+            pass
+
+    def __init__(self, keys=()):
+        self.keys = set(keys)
+        self.post_args = None
+
+    def generate_presigned_post(self, **kw):
+        self.post_args = kw
+        return {"url": "https://bucket.s3.ap-southeast-2.amazonaws.com/", "fields": {"key": kw["Key"], **kw["Fields"]}}
+
+    def head_object(self, Bucket, Key):
+        if Key not in self.keys:
+            raise self.exceptions.ClientError("403")
+        return {}
+
+    def generate_presigned_url(self, op, Params, ExpiresIn):
+        return f"https://signed/{Params['Key']}?expires={ExpiresIn}"
+
+
+def test_post_photos_returns_presigned_jpeg_upload_into_incoming():
+    s3 = FakeS3()
+    resp = app.post_photo(photos.Photos("bucket", s3))
+    assert resp["statusCode"] == 201
+    body = json.loads(resp["body"])
+    assert photos.valid_id(body["photo_id"])
+    assert body["upload"]["fields"]["key"] == f"incoming/{body['photo_id']}.jpg"
+    assert body["upload"]["url"].startswith("https://")
+    assert s3.post_args["ExpiresIn"] == 300
+    assert {"Content-Type": "image/jpeg"} in s3.post_args["Conditions"]
+    assert ["content-length-range", 1, 5 * 1024 * 1024] in s3.post_args["Conditions"]
+
+
+def test_each_upload_gets_a_new_id():
+    store = photos.Photos("bucket", FakeS3())
+    assert store.new_upload()["photo_id"] != store.new_upload()["photo_id"]
+
+
+def test_blurred_url_only_for_blurred_copy():
+    s3 = FakeS3({f"blurred/{PHOTO_ID}.jpg", f"incoming/{'f' * 32}.jpg"})
+    store = photos.Photos("bucket", s3)
+    assert store.blurred_url(PHOTO_ID) == f"https://signed/blurred/{PHOTO_ID}.jpg?expires=600"
+    assert store.blurred_url("f" * 32) is None
+    assert store.blurred_url(None) is None
+    assert store.blurred_url("../incoming/x") is None
+
+
+def test_post_photos_without_the_photo_bucket_says_so(monkeypatch):
+    monkeypatch.delenv("PHOTOS_BUCKET", raising=False)
+    assert photos.from_env() is None
+    resp = app.post_photo(None)
+    assert resp["statusCode"] == 503 and "Photos" in json.loads(resp["body"])["error"]

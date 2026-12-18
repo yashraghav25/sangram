@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, datetime
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from common import cases, gap_letter, ladder, rescue_teams, shelters
+from common import cases, email_alerts, gap_letter, ladder, rescue_teams, shelters
 from common import city as cities
 from common import volunteers as volunteer_logic
 from common.responders import Responder
 
 CARETAKER_SHELTERS = 2
+DEFAULT_WEB_URL = "https://preview-wj5n--sangram.amplify.app"
 
 
 def _now(city: dict) -> datetime:
@@ -21,7 +23,26 @@ def _now(city: dict) -> datetime:
 def _volunteers(city_id: str) -> list[Responder]:
     from volunteers.app import Store as VolunteerStore
 
-    return VolunteerStore(city_id).approved_volunteers()
+    return VolunteerStore(city_id).active_volunteers(email_alerts.from_env())
+
+
+def claim_link(case_id: str, responder_id: str, code: str) -> str:
+    base = os.environ.get("WEB_URL", DEFAULT_WEB_URL).rstrip("/")
+    return f"{base}/case/{quote(case_id, safe='')}#r={quote(responder_id, safe='')}&c={quote(code, safe='')}"
+
+
+def offer_email(case_id: str, what_en: str, what_hi: str, link: str) -> str:
+    return (
+        f"Sangram: {what_en}.\n"
+        "Can you check on them? Open this link to see the spot and take the case. "
+        "Only one person can take it, and the link is yours alone, so please do not forward it.\n"
+        f"{link}\n\n"
+        f"संग्राम: {what_hi}।\n"
+        "क्या आप देख सकते हैं? जगह देखने और केस लेने के लिए यह लिंक खोलें। "
+        "केस सिर्फ़ एक व्यक्ति ले सकता है, और यह लिंक सिर्फ़ आपके लिए है, इसे आगे न भेजें।\n"
+        f"{link}\n\n"
+        f"Case {case_id}\n"
+    )
 
 
 def responders_for(case: dict, city: dict, now: datetime, shelter_items: list[dict], volunteers: list[Responder]):
@@ -48,7 +69,7 @@ def plan(event: dict, store: cases.CaseStore, city: dict, now: datetime, shelter
     }
 
 
-def offer(event: dict, store: cases.CaseStore, now: datetime) -> dict:
+def offer(event: dict, store: cases.CaseStore, now: datetime, alerts: email_alerts.Alerts | None = None) -> dict:
     case_id, index, token = event["case_id"], int(event["tier_index"]), event["token"]
     case = store.get(case_id)
     if case["status"] != "open":
@@ -59,6 +80,13 @@ def offer(event: dict, store: cases.CaseStore, now: datetime) -> dict:
     what_en, what_hi = cases.describe(case)
     for r in case["tiers"][index]["responders"]:
         code = codes[r["id"]]
+        sent = {}
+        # Public contact lists (caretakers, rescue teams, control room) are never
+        # messaged by a machine; only volunteers who confirmed their own address are.
+        if r["tier"] == "volunteer" and r.get("channel") == "email" and alerts is not None:
+            link = claim_link(case_id, r["id"], code)
+            ok = alerts.publish(r["id"], offer_email(case_id, what_en, what_hi, link))
+            sent = {"status": "sent" if ok else "failed"}
         store.outbox(
             case_id,
             r,
@@ -67,6 +95,7 @@ def offer(event: dict, store: cases.CaseStore, now: datetime) -> dict:
             f"संग्राम: {what_hi}। क्या आप देख सकते हैं? केस {case_id} कोड {code} से लें।",
             now,
             claim={"path": f"/cases/{case_id}/claim", "responder_id": r["id"], "code": code},
+            **sent,
         )
     return {"offered": len(codes)}
 
@@ -127,7 +156,7 @@ def unanswered(event: dict, store: cases.CaseStore, city: dict, now: datetime, s
             {"id": f"reporter#{case_id}", "tier": "reporter", "name": "Reporter", "channel": "outbox"},
             "gap_letter",
             letter["subject"],
-            letter["body_hi"].split("\n", 1)[0],
+            gap_letter.SUBJECT_HI,
             now,
             letter=letter,
         )
@@ -150,7 +179,7 @@ def handler(event, context):
 
         return plan(event, store, city, now, IntakeStore(city["id"]).shelter_items(), _volunteers(city["id"]))
     if action == "offer":
-        return offer(event, store, now)
+        return offer(event, store, now, email_alerts.from_env())
     if action == "await_outcome":
         return await_outcome(event, store)
     if action == "recheck":

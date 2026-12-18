@@ -1,5 +1,5 @@
 // Captures the README screenshots from the dev server's ?demo mode.
-//   npm run dev            (in another terminal)
+//   VITE_FEATURE_PHOTOS=on VITE_FEATURE_EMAIL_ALERTS=on npm run dev   (in another terminal)
 //   node scripts/screenshots.mjs [baseUrl]
 // Uses the installed Microsoft Edge through playwright-core, so no browser is downloaded.
 
@@ -21,8 +21,13 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
-async function page(viewport) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: "dark" });
+async function page(viewport, lang = "en") {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 2,
+    colorScheme: "dark",
+    locale: lang === "hi" ? "hi-IN" : "en-IN",
+  });
   return context.newPage();
 }
 
@@ -36,30 +41,31 @@ async function open(p, path, settle = 1500) {
   await p.waitForTimeout(settle);
 }
 
-// Bystander report
-{
-  const p = await page(PHONE);
-  await open(p, "/?demo");
-  await shot(p, "report-ask");
+const SEND = /Send their location|उनकी जगह भेजें/;
+const NOT_RESPONDING = /Not responding|जवाब नहीं दे रहे/;
 
-  const chip = p.getByRole("button", { name: /Not responding/ });
-  await chip.scrollIntoViewIfNeeded();
-  await chip.click();
+async function report(lang, suffix) {
+  const p = await page(PHONE, lang);
+  await open(p, "/?demo");
+  await shot(p, `report-ask${suffix}`);
+
+  await p.getByRole("button", { name: NOT_RESPONDING }).click();
   await p.waitForTimeout(400);
-  await shot(p, "report-danger-flags");
+  await shot(p, `report-danger-flags${suffix}`);
 
-  await p.getByRole("button", { name: /Send their location/ }).click();
-  await p.waitForTimeout(1500);
-  await p.evaluate(() => window.scrollTo(0, 0));
-  await shot(p, "report-result-112");
+  await p.getByRole("button", { name: SEND }).click();
+  await p.waitForTimeout(2000);
+  await shot(p, `report-result-112${suffix}`);
 
   await open(p, "/?demo");
-  await p.getByRole("button", { name: /Send their location/ }).click();
-  await p.waitForTimeout(1500);
-  await p.evaluate(() => window.scrollTo(0, 0));
-  await shot(p, "report-result");
+  await p.getByRole("button", { name: SEND }).click();
+  await p.waitForTimeout(2000);
+  await shot(p, `report-result${suffix}`);
   await p.context().close();
 }
+
+await report("en", "");
+await report("hi", "-hi");
 
 // Responder
 {
@@ -68,10 +74,7 @@ async function open(p, path, settle = 1500) {
   await shot(p, "responder-case");
 
   await p.getByRole("button", { name: /I'll go/ }).click();
-  await p.waitForTimeout(1200);
-  const heading = p.getByText("When you get there", { exact: true });
-  await heading.scrollIntoViewIfNeeded();
-  await p.evaluate(() => window.scrollBy(0, -16));
+  await p.waitForTimeout(1500);
   await shot(p, "responder-outcome");
   await p.context().close();
 }
@@ -97,9 +100,9 @@ async function open(p, path, settle = 1500) {
   await shot(p, "volunteer-intro");
 
   await p.getByRole("button", { name: /I have an account: sign in/ }).click();
-  await p.locator('input[type="email"]').fill("approved@demo.test");
+  await p.locator('input[type="email"]').fill("on@demo.test");
   await p.locator('input[type="password"]').fill("winter-night-1");
-  await p.getByRole("button", { name: /^साइन इन करें\s*Sign in$/ }).click();
+  await p.getByRole("button", { name: /^Sign in$/ }).click();
   await p.waitForTimeout(MAP_SETTLE_MS);
   await shot(p, "volunteer-profile");
   await p.context().close();

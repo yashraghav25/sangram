@@ -1,6 +1,8 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from common import city as cities
 from common import ladder
 from common.responders import Responder
@@ -52,3 +54,18 @@ def test_vans_window_crosses_midnight():
     assert ladder.vans_out(CITY, datetime(2026, 12, 18, 3, 59, tzinfo=IST))
     assert not ladder.vans_out(CITY, datetime(2026, 12, 18, 4, 0, tzinfo=IST))
     assert not ladder.vans_out({"name": "x"}, NIGHT)
+
+
+@pytest.mark.parametrize("flag", ["woman", "children"])
+def test_woman_or_children_never_get_a_volunteer_tier(flag):
+    for flags in ({flag}, {flag, "unresponsive"}, {flag, "no_blanket", "elderly"}):
+        t = tiers(flags)
+        assert "volunteer" not in [x["name"] for x in t]
+        assert all(r.tier != "volunteer" for x in t for r in x["responders"])
+    assert [x["name"] for x in tiers({flag})] == ["caretaker", "rescue_team"]
+
+
+def test_woman_case_without_caretakers_still_reaches_vans_and_control_room():
+    t = tiers({"woman"}, caretakers=[])
+    assert [x["name"] for x in t] == ["rescue_team"]
+    assert ids(t[0]) == ["team#c1", "control#delhi"]

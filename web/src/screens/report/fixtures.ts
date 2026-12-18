@@ -16,6 +16,7 @@ import type { Fix, LocateFailure, Source } from "./source";
 //   bad                           the API answers 400
 //   noshelter | approx | joined   shape of the report response
 //   recheck | closed | unanswered how the case progresses
+//   photofail | photoslow         the photo upload fails, or outlasts the send timeout
 
 const HERE: Fix = { lat: 28.6589, lon: 77.2262, accuracy: 18 };
 
@@ -178,6 +179,18 @@ export function demoSource(variants: Set<string>): Omit<Source, "pollMs"> {
         instructions: instructions(flags, shelters),
         shelters,
       };
+    },
+
+    async photo(blob: Blob, signal: AbortSignal): Promise<string> {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, variants.has("photoslow") ? 60_000 : 1_000);
+        signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(signal.reason);
+        });
+      });
+      if (variants.has("photofail")) throw new TypeError("Failed to fetch");
+      return `demo-photo-${blob.size}`;
     },
 
     async caseStatus(caseId: string): Promise<CaseStatusView> {

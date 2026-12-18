@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { LangProvider } from "./ui/lang";
 
 const Report = lazy(() => import("./screens/report"));
 const Responder = lazy(() => import("./screens/responder"));
@@ -8,8 +9,9 @@ const Volunteer = lazy(() => import("./screens/volunteer"));
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Suspense fallback={null}>
+    <LangProvider>
+      <BrowserRouter>
+        <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Report />} />
           <Route path="/case/:caseId" element={<Responder />} />
@@ -17,7 +19,8 @@ export function App() {
           <Route path="/volunteer/*" element={<Volunteer />} />
           <Route path="*" element={<Report />} />
         </Routes>
-      </Suspense>
-    </BrowserRouter>
+        </Suspense>
+      </BrowserRouter>
+    </LangProvider>
   );
 }

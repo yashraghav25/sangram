@@ -150,6 +150,9 @@ Sources
 """
 
 
+SUBJECT_HI = "इस सर्दी शहर में खुले में सो रहे बेघर लोगों के लिए आश्रय का अनुरोध"
+
+
 def _body_hi(authority: str, s: dict, today: str) -> str:
     nights = "1 रात" if s["nights"] == 1 else f"{s['nights']} रातों"
     cold = (
@@ -163,7 +166,7 @@ def _body_hi(authority: str, s: dict, today: str) -> str:
 
 दिनांक: {today}
 
-विषय: इस सर्दी शहर में खुले में सो रहे बेघर लोगों के लिए आश्रय का अनुरोध
+विषय: {SUBJECT_HI}
 
 महोदय/महोदया,
 

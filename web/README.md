@@ -21,7 +21,7 @@ Every screen has a **demo mode** with realistic fixtures, so you can see it with
 | `/?demo` | Bystander report | `?demo=denied`, `unavailable`, `slow`, `offline`, `bad`, `noshelter`, `approx`, `joined`, `recheck`, `closed`, `unanswered`; combine with commas, e.g. `?demo=noshelter,approx` |
 | `/case/demo?demo#r=caretaker%23011%23Agency&c=demo` | Responder page | `?demo=danger`, `taken`, `claimed`, `closed`, `unanswered`, `forbidden`, `missing`, `offline` |
 | `/console?demo` | Operator console | hotspots in every state, cases, outbox with a gap letter, volunteers |
-| `/volunteer?demo` | Volunteer sign-up | sign in as `approved@demo.test`, `pending@demo.test` or `new@demo.test`, password `winter-night-1` |
+| `/volunteer?demo` | Volunteer sign-up | sign in as `on@demo.test`, `pending@demo.test`, `off@demo.test`, `blocked@demo.test` or `new@demo.test` (email alerts in each state), password `winter-night-1` |
 
 Demo mode only exists in `npm run dev` (`import.meta.env.DEV`); the fixtures are loaded by dynamic import and never reach a production build. Demo phone numbers are fake, so tapping "call" in a demo never rings a real caretaker.
 
@@ -38,7 +38,7 @@ The responder's claim code sits in the URL fragment (`#r=…&c=…`), so it is n
 
 ## Design
 
-The look is **Sodium light**: Delhi's winter fog lit by amber sodium streetlamps. A dark fog-blue background doesn't blind someone standing in the dark, amber marks the one thing to do next, and ember red appears only when someone may be in danger. Hindi comes first wherever the reader is on the street.
+The look is **Sodium light**: Delhi's winter fog lit by amber sodium streetlamps. A dark fog-blue background doesn't blind someone standing in the dark, amber marks the one thing to do next, and ember red appears only when someone may be in danger. Each screen shows one language at a time, with a हिं / EN toggle that starts from the phone's language and remembers the choice, and the moments that matter fit one phone screen without scrolling.
 
 [DESIGN.md](DESIGN.md) is the contract every screen follows: colour tokens and when each may be used, type, touch targets, motion, copy rules and the accessibility floor. Tokens live in [src/styles/tokens.css](src/styles/tokens.css); never hardcode a colour.
 
@@ -72,7 +72,7 @@ All words on screen live in each screen's `copy.ts` as `{ hi, en }` pairs, writt
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run lint` | Oxlint |
 | `npm run preview` | Serve the built `dist/` |
-| `node scripts/screenshots.mjs` | Capture `../docs/screenshots/*.png` from a running dev server, using the installed Microsoft Edge |
+| `node scripts/screenshots.mjs` | Capture `../docs/screenshots/*.png` from a dev server started with `VITE_FEATURE_PHOTOS=on VITE_FEATURE_EMAIL_ALERTS=on`, using the installed Microsoft Edge |
 
 ## Deploy
 
@@ -95,5 +95,7 @@ aws amplifygen3 deploy --prebuilt -e production    # production
 | `VITE_MAP_API_KEY` | Amazon Location API key; restricted to map tiles and to localhost and Amplify domains |
 | `VITE_USER_POOL_ID` | Cognito user pool for volunteers and operators |
 | `VITE_USER_POOL_CLIENT_ID` | Cognito app client (no secret) |
+| `VITE_FEATURE_PHOTOS` | `on` shows the "photo of the spot" button; leave `off` where the stack was deployed with `Photos=disabled` |
+| `VITE_FEATURE_EMAIL_ALERTS` | `on` shows the volunteer email-alerts switch; leave `off` where the stack was deployed with `EmailOffers=disabled` |
 
 The map key is public by design (it ships in the browser bundle) and is restricted by referer and action in the stack; keep `.env.local` out of git anyway.

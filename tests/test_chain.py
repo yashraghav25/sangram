@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -237,6 +238,8 @@ def test_city_without_vans_gets_gap_letter_for_reporter():
     kinds = [m["kind"] for m in store.sent]
     assert kinds == ["unanswered", "gap_letter"]
     assert store.sent[-1]["letter"]["addressee"] == "Lucknow Municipal Corporation"
+    assert store.sent[-1]["hi"] == "इस सर्दी शहर में खुले में सो रहे बेघर लोगों के लिए आश्रय का अनुरोध"
+    assert f"विषय: {store.sent[-1]['hi']}" in store.sent[-1]["letter"]["body_hi"]
 
 
 def test_delhi_has_vans_so_no_gap_letter():
@@ -396,3 +399,159 @@ def test_responders_with_coordinates_are_stored_without_floats():
 
     assert not floats(stored)
     assert stored["responders"][0]["lat"] == Decimal("28.66")
+
+
+class FakeAlerts:
+    def __init__(self, ok=True):
+        self.ok = ok
+        self.published: list[tuple[str, str]] = []
+
+    def publish(self, volunteer_id, message):
+        self.published.append((volunteer_id, message))
+        return self.ok
+
+
+EMAIL_VOLUNTEER = replace(VOLUNTEER, id="sub-1/b+c", channel="email")
+
+
+def test_woman_or_children_case_is_never_offered_to_volunteers():
+    for flag in ("woman", "children"):
+        store = FakeCaseStore()
+        out = chain.plan({"case": CASE | {"flags": [flag]}}, store, CITY, NIGHT, [SHELTER], [VOLUNTEER])
+        assert [t["name"] for t in out["tiers"]] == ["rescue_team"]
+        assert "volunteer#v1" not in json.dumps(store.items["h1-1"]["tiers"])
+
+
+def test_offer_emails_volunteers_with_email_on_and_records_it_as_sent(monkeypatch):
+    monkeypatch.setenv("WEB_URL", "https://sangram.example/")
+    store, alerts = FakeCaseStore(), FakeAlerts()
+    planned(store, [EMAIL_VOLUNTEER])
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT, alerts)
+    [(volunteer_id, message)] = alerts.published
+    assert volunteer_id == "sub-1/b+c"
+    assert "https://sangram.example/case/h1-1#r=sub-1%2Fb%2Bc&c=code-sub-1%2Fb%2Bc" in message
+    assert "Old Delhi station gate 1" in message and "संग्राम" in message
+    assert store.sent[-1]["status"] == "sent" and store.sent[-1]["to"]["channel"] == "email"
+
+
+def test_failed_email_is_recorded_as_failed():
+    store = FakeCaseStore()
+    planned(store, [EMAIL_VOLUNTEER])
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT, FakeAlerts(ok=False))
+    assert store.sent[-1]["status"] == "failed"
+
+
+def test_public_contacts_and_sms_volunteers_are_never_emailed():
+    store, alerts = FakeCaseStore(), FakeAlerts()
+    planned(store, [VOLUNTEER])
+    for i in range(3):
+        chain.offer({"case_id": "h1-1", "tier_index": i, "token": f"t{i}"}, store, NIGHT, alerts)
+    assert alerts.published == []
+    assert all("status" not in m for m in store.sent)
+
+
+def test_outbox_status_defaults_and_email_override():
+    class Table:
+        def put_item(self, Item):
+            self.item = Item
+
+    store = cases.CaseStore.__new__(cases.CaseStore)
+    store.pk, store.table = "CITY#delhi", Table()
+    store.outbox("h1-1", {"id": "c", "tier": "caretaker", "name": "c", "channel": "outbox"}, "offer", "en", "hi", NIGHT)
+    assert store.table.item["status"] == "not_sent"
+    store.outbox("h1-1", EMAIL_VOLUNTEER, "offer", "en", "hi", NIGHT, status="sent")
+    assert store.table.item["status"] == "sent"
+
+
+class FakeVolunteers:
+    def __init__(self):
+        self.counted: list[str] = []
+
+    def count_case(self, sub):
+        self.counted.append(sub)
+
+
+def test_claim_counts_cases_taken_for_volunteers_only_once():
+    store, volunteers = FakeCaseStore(), FakeVolunteers()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT)
+    event = {
+        "pathParameters": {"case_id": "h1-1"},
+        "body": json.dumps({"responder_id": "volunteer#v1", "code": "code-volunteer#v1"}),
+    }
+    assert cases_api.claim(event, store, [SHELTER], CITY, NIGHT, volunteers=volunteers)["statusCode"] == 200
+    assert cases_api.claim(event, store, [SHELTER], CITY, NIGHT, volunteers=volunteers)["statusCode"] == 200
+    assert volunteers.counted == ["volunteer#v1"]
+
+
+def test_caretaker_claim_is_not_counted():
+    store, volunteers = FakeCaseStore(), FakeVolunteers()
+    planned(store)
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    rid = "caretaker#011#Agency"
+    event = {"pathParameters": {"case_id": "h1-1"}, "body": json.dumps({"responder_id": rid, "code": f"code-{rid}"})}
+    cases_api.claim(event, store, [SHELTER], CITY, NIGHT, volunteers=volunteers)
+    assert volunteers.counted == []
+
+
+class FakePhotos:
+    def __init__(self, blurred=()):
+        self.blurred = set(blurred)
+
+    def blurred_url(self, photo_id):
+        return f"https://photos.example/{photo_id}?signed" if photo_id in self.blurred else None
+
+
+PHOTO_ID = "0123456789abcdef0123456789abcdef"
+
+
+def photo_case(store):
+    chain.plan({"case": CASE | {"photo_id": PHOTO_ID}}, store, CITY, NIGHT, [SHELTER], [VOLUNTEER])
+    chain.offer({"case_id": "h1-1", "tier_index": 0, "token": "t0"}, store, NIGHT)
+    chain.offer({"case_id": "h1-1", "tier_index": 1, "token": "t1"}, store, NIGHT)
+
+
+def creds(rid):
+    return {"pathParameters": {"case_id": "h1-1"}, "body": json.dumps({"responder_id": rid, "code": f"code-{rid}"})}
+
+
+def test_only_the_responder_who_claimed_gets_the_photo():
+    store, blurred = FakeCaseStore(), FakePhotos({PHOTO_ID})
+    photo_case(store)
+    caretaker, volunteer = "caretaker#011#Agency", "volunteer#v1"
+    before = json.loads(cases_api.view_case(creds(caretaker), store, [SHELTER], CITY, blurred)["body"])
+    assert before["photo_url"] is None
+
+    claimed = json.loads(cases_api.claim(creds(caretaker), store, [SHELTER], CITY, NIGHT, blurred)["body"])
+    assert claimed["photo_url"] == f"https://photos.example/{PHOTO_ID}?signed"
+    mine = json.loads(cases_api.view_case(creds(caretaker), store, [SHELTER], CITY, blurred)["body"])
+    assert mine["you_claimed"] is True and mine["photo_url"] == claimed["photo_url"]
+
+    other = json.loads(cases_api.view_case(creds(volunteer), store, [SHELTER], CITY, blurred)["body"])
+    assert other["you_claimed"] is False and other["photo_url"] is None
+    refused = cases_api.claim(creds(volunteer), store, [SHELTER], CITY, NIGHT, blurred)
+    assert refused["statusCode"] == 409 and "photo" not in refused["body"]
+
+    public = json.dumps(status(store)[1])
+    listed = cases_api.list_cases(store, NIGHT)["body"]
+    for text in (public, listed, json.dumps(store.sent, ensure_ascii=False)):
+        assert PHOTO_ID not in text and "photo" not in text
+
+
+def test_photo_still_being_blurred_or_absent_is_null():
+    store = FakeCaseStore()
+    photo_case(store)
+    rid = "caretaker#011#Agency"
+    assert (
+        json.loads(cases_api.claim(creds(rid), store, [SHELTER], CITY, NIGHT, FakePhotos())["body"])["photo_url"]
+        is None
+    )
+    assert json.loads(view(store, rid, f"code-{rid}")["body"])["photo_url"] is None
+
+
+def test_hindi_description_translates_flags():
+    en, hi = cases.describe(CASE | {"flags": ["unresponsive", "woman", "children", "elderly", "injured", "no_blanket"]})
+    assert "(unresponsive, woman, children, elderly, injured, no_blanket)" in en
+    assert "(जवाब नहीं दे रहे, महिला, साथ में बच्चे, बुज़ुर्ग, चोट लगी है, कंबल नहीं है)" in hi
+    assert not any(code in hi for code in ("unresponsive", "woman", "no_blanket"))

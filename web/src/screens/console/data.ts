@@ -11,7 +11,7 @@ import {
 
 export type Source = Pick<
   typeof api,
-  "hotspots" | "cases" | "outbox" | "volunteers" | "shelters" | "approveVolunteer" | "revokeVolunteer"
+  "hotspots" | "cases" | "outbox" | "volunteers" | "shelters" | "blockVolunteer" | "unblockVolunteer"
 >;
 
 export type Data = {

@@ -191,11 +191,11 @@ const cases: CaseSummary[] = [
 ];
 
 const letter: GapLetter = {
-  addressee: "Municipal Corporation of Delhi",
+  addressee: "City municipal office (demo)",
   subject: "Request for shelter for homeless people sleeping outside in Delhi this winter",
   body_en: `To
-The Municipal Commissioner
-Municipal Corporation of Delhi
+The Commissioner
+City municipal office (demo)
 
 Subject: Request for shelter for homeless people sleeping outside in Delhi this winter
 
@@ -218,8 +218,8 @@ Sources
 [2] Delhi State Urban Livelihoods Mission
 [3] iPleaders`,
   body_hi: `सेवा में,
-नगर आयुक्त,
-दिल्ली नगर निगम
+आयुक्त,
+नगर निगम कार्यालय (डेमो)
 
 विषय: इस सर्दी शहर में खुले में सो रहे बेघर लोगों के लिए आश्रय का अनुरोध
 
@@ -272,13 +272,13 @@ function offer(caseId: string, minutesAgo: number, to: OutboxMessage["to"], code
     to,
     en: `Sangram: ${what[0]}. Can you check on them? Claim case ${caseId} with code ${code}.`,
     hi: `संग्राम: ${what[1]}। क्या आप देख सकते हैं? केस ${caseId} कोड ${code} से लें।`,
-    status: to.channel === "sms" ? "queued" : "not_sent",
+    status: to.channel === "email" ? "sent" : to.channel === "sms" ? "queued" : "not_sent",
     created_at: at(minutesAgo),
     claim: { path: `/cases/${caseId}/claim`, responder_id: to.id, code },
   } satisfies OutboxMessage;
 }
 
-const control = { id: "control_room#delhi", tier: "control_room", name: "DUSIB Shelter Homes Control Room", channel: "outbox" } as const;
+const control = { id: "control_room#delhi", tier: "control_room", name: "Night shelter control room (demo)", channel: "outbox" } as const;
 
 const outbox: OutboxMessage[] = [
   offer(
@@ -299,10 +299,20 @@ const outbox: OutboxMessage[] = [
   offer(
     "hs-oldd-1765999920",
     36,
-    { id: "vol-harpreet", tier: "volunteer", name: "Harpreet Kaur", channel: "sms" },
+    { id: "vol-harpreet", tier: "volunteer", name: "Harpreet Kaur", channel: "email" },
     "Wm6cR1uJd9Ps",
     [od, odHi],
   ),
+  {
+    ...offer(
+      "hs-oldd-1765999920",
+      36,
+      { id: "vol-aman", tier: "volunteer", name: "Aman Verma", channel: "email" },
+      "Pf2gX7kWq3Dn",
+      [od, odHi],
+    ),
+    status: "failed",
+  },
   {
     case_id: "hs-oldd-1765999920",
     kind: "recheck",
@@ -329,7 +339,7 @@ const outbox: OutboxMessage[] = [
   {
     case_id: "hs-anand-1765994760",
     kind: "unanswered",
-    to: { id: "municipal#delhi", tier: "municipal", name: "Municipal Corporation of Delhi", channel: "outbox" },
+    to: { id: "municipal#delhi", tier: "municipal", name: letter.addressee, channel: "outbox" },
     en: `Sangram: ${av}. No shelter caretaker, volunteer or rescue team took this case.`,
     hi: `संग्राम: ${avHi}। किसी केयरटेकर, स्वयंसेवक या रेस्क्यू टीम ने यह केस नहीं लिया।`,
     status: "not_sent",
@@ -359,16 +369,17 @@ const volunteers: VolunteerRecord[] = [
     id: "vol-aman",
     name: "Aman Verma",
     org_type: "student_group",
-    org: "College NSS unit (demo)",
-    area: { lat: 28.6862, lon: 77.2106, radius_m: 3000 },
+    org: "Hostel winter drive (demo)",
+    area: { lat: 28.6612, lon: 77.2216, radius_m: 3000 },
     hours: { start: "21:00", end: "00:30" },
     can_offer: ["blankets", "food"],
     languages: ["hi", "en"],
     sms_alerts: false,
     phone: null,
     updated_at: at(190),
-    approved: false,
-    approved_by: null,
+    email_alerts: "on",
+    blocked: false,
+    cases_taken: 0,
   },
   {
     id: "vol-farzana",
@@ -382,8 +393,9 @@ const volunteers: VolunteerRecord[] = [
     sms_alerts: true,
     phone: "+91 98110 00000",
     updated_at: at(60 * 26),
-    approved: false,
-    approved_by: null,
+    email_alerts: "pending_confirmation",
+    blocked: false,
+    cases_taken: 2,
   },
   {
     id: "vol-harpreet",
@@ -394,11 +406,43 @@ const volunteers: VolunteerRecord[] = [
     hours: { start: "20:00", end: "02:00" },
     can_offer: ["blankets", "food", "transport"],
     languages: ["pa", "hi", "en"],
-    sms_alerts: true,
+    sms_alerts: false,
     phone: "+91 98990 00000",
     updated_at: at(60 * 72),
-    approved: true,
-    approved_by: "Demo Partner Trust",
+    email_alerts: "on",
+    blocked: false,
+    cases_taken: 5,
+  },
+  {
+    id: "vol-neha",
+    name: "Neha Joshi",
+    org_type: "individual",
+    area: { lat: 28.5684, lon: 77.2079, radius_m: 1500 },
+    hours: { start: "19:30", end: "23:00" },
+    can_offer: ["food"],
+    languages: ["hi"],
+    sms_alerts: false,
+    phone: null,
+    updated_at: at(60 * 5),
+    email_alerts: "off",
+    blocked: false,
+    cases_taken: 0,
+  },
+  {
+    id: "vol-rohit",
+    name: "Rohit Malhotra",
+    org_type: "other",
+    org: "Weekend riders club (demo)",
+    area: { lat: 28.6469, lon: 77.3158, radius_m: 4000 },
+    hours: { start: "23:00", end: "04:00" },
+    can_offer: ["transport"],
+    languages: ["hi", "en"],
+    sms_alerts: true,
+    phone: "+91 99990 00000",
+    updated_at: at(60 * 50),
+    email_alerts: "off",
+    blocked: true,
+    cases_taken: 1,
   },
 ];
 
@@ -433,13 +477,13 @@ export const demoSource: Source = {
   outbox: () => later({ outbox }),
   volunteers: () => later({ volunteers }),
   shelters: () => later({ shelters }),
-  approveVolunteer: (id, partner) => {
+  blockVolunteer: (id) => {
     const v = volunteers.find((x) => x.id === id)!;
-    Object.assign(v, { approved: true, approved_by: partner.trim() });
+    v.blocked = true;
     return later(v);
   },
-  revokeVolunteer: (id) => {
-    Object.assign(volunteers.find((x) => x.id === id)!, { approved: false, approved_by: null });
+  unblockVolunteer: (id) => {
+    volunteers.find((x) => x.id === id)!.blocked = false;
     return later(undefined);
   },
 };

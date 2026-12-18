@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from common import auth, hotspots, instructions, shelters
+from common import auth, hotspots, instructions, photos, shelters
 from common import city as cities
 from common.geo import distance_m
 
@@ -51,6 +51,10 @@ def parse_report(body: dict, city: dict, now: datetime) -> hotspots.Report:
     if not isinstance(landmark, str):
         raise BadRequest("landmark must be text")
 
+    photo_id = body.get("photo_id")
+    if photo_id is not None and not photos.valid_id(photo_id):
+        raise BadRequest("photo_id must be the id returned by POST /photos")
+
     return hotspots.Report(
         id=uuid.uuid4().hex,
         lat=round(lat, 6),
@@ -59,6 +63,7 @@ def parse_report(body: dict, city: dict, now: datetime) -> hotspots.Report:
         people=people,
         flags=frozenset(flags),
         landmark=" ".join(landmark.split())[:MAX_LANDMARK],
+        photo_id=photo_id,
     )
 
 
@@ -171,8 +176,10 @@ class Store:
             pass
 
     def save_report(self, r: hotspots.Report, hotspot_id: str) -> None:
+        photo = {"photo_id": r.photo_id} if r.photo_id else {}
         self.reports.put_item(
-            Item={
+            Item=photo
+            | {
                 "pk": self.pk,
                 "sk": f"REPORT#{r.at.isoformat()}#{r.id}",
                 "id": r.id,
@@ -224,7 +231,8 @@ def record(store: Store, report: hotspots.Report, hot_minutes: int) -> tuple[hot
 
 
 def case_input(case_id: str, h: hotspots.Hotspot, report: hotspots.Report) -> dict:
-    return {
+    photo = {"photo_id": report.photo_id} if report.photo_id else {}
+    return photo | {
         "case_id": case_id,
         "hotspot_id": h.id,
         "lat": report.lat,
@@ -284,6 +292,12 @@ def post_report(event: dict, store: Store, city: dict, now: datetime) -> dict:
     )
 
 
+def post_photo(uploads: photos.Photos | None) -> dict:
+    if uploads is None:
+        return _response(503, {"error": photos.UNAVAILABLE})
+    return _response(201, uploads.new_upload())
+
+
 def get_hotspots(store: Store, city: dict, now: datetime) -> dict:
     hot_minutes = city["report_hot_minutes"]
     views = [hotspot_view(h, now, hot_minutes) for h in store.hotspots()]
@@ -298,6 +312,8 @@ def handler(event, context):
     route = event.get("routeKey")
     if route == "GET /hotspots" and (refused := auth.operator_refusal(event)):
         return _response(refused[0], {"error": refused[1]})
+    if route == "POST /photos":
+        return post_photo(photos.from_env())
     city_id = os.environ["CITY_ID"]
     city = cities.load(city_id)
     now = datetime.now(UTC).astimezone(ZoneInfo(city["timezone"]))

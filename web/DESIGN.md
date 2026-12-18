@@ -39,19 +39,19 @@ One family for both scripts: Anek Latin and Anek Devanagari (Ek Type), self-host
 
 ## Language
 
-- Bystander and responder screens: Hindi first, English second (`<Bi>` with `lead="hi"`).
-- Operator console: English first, Hindi only where it is the person-facing text being reviewed (`lead="en"`).
-- Volunteer screens: Hindi first.
-- All copy lives with its screen as `{ hi, en }` pairs. Hindi is written as natural Hindi, not word-for-word translation.
+- One language at a time. Every screen shows the `LangToggle` (हिं / EN) in its top bar; the choice is remembered and defaults to the phone's language.
+- All copy lives with its screen as `{ hi, en }` pairs and is shown through `Bi` or `useLang().t(pair)`. Never render both languages side by side.
+- Hindi is written as natural Hindi, not word-for-word translation.
+- Text that comes from data (shelter names, landmarks) is shown as written, marked `lang="en"` when it is Latin script.
 
 ## Layout and touch
 
-- Phones first. On bystander and responder screens, actions sit in the bottom third where a thumb reaches; the top holds what the person needs to read.
-- Touch targets at least 56px tall. Assume cold hands, gloves, one hand, a cracked screen.
+- **One screen, no scrolling** for the moments that matter: the report form, the result after sending, and the responder's case before and after claiming must each fit a 390x844 phone without scrolling. Put the one action in a fixed bottom bar; put secondary detail behind a "More" disclosure rather than below the fold. The console fits 1280x800.
+- Phones first. Actions sit in the bottom third where a thumb reaches; the top holds what the person needs to read.
+- Touch targets at least 56px tall (the language toggle and console header buttons may be 40px). Assume cold hands, gloves, one hand, a cracked screen.
 - Left-aligned text. Centre alignment only inside buttons.
 - Corners: 14px on chips and buttons, 18px on the primary action, 0 on single-sided rules.
 - No cards-in-cards, no drop shadows, no gradients except the map glow.
-- Console: map fills the left, a single rail of cases on the right; it is a desktop tool (1280px and up) but must not break at 1024px.
 
 ## Motion
 
@@ -64,7 +64,8 @@ One family for both scripts: Anek Latin and Anek Devanagari (Ek Type), self-host
 - Plain verbs, active voice, sentence case, no exclamation marks, no "please", no "successfully".
 - Say what happens: "Send their location", not "Submit". The same action keeps its name through the flow.
 - Errors say what happened and what to do: "Location is off. Turn it on, or type a landmark."
-- Never describe or picture the person in need beyond what the reporter chose to share. No photos, no illustrations of people.
+- Never describe or picture the person in need beyond what the reporter chose to share. No illustrations of people.
+- Photos are optional and framed as "a photo of the spot" to help a responder find it. Every face is blurred by Rekognition before anyone can see the photo, only the responder who takes the case sees it, and it is deleted after 24 hours. Say so next to the camera button.
 - Respect: "person sleeping out", never "beggar" or "vagrant".
 
 ## Accessibility floor
@@ -75,6 +76,6 @@ Visible focus ring (`--sodium` outline, 2px offset). Every icon-only control has
 
 Use these instead of writing new ones. If a screen needs something they cannot do, report it rather than editing them.
 
-- `Bi` bilingual text, `Button` (variants `primary`, `secondary`, `danger`), `Chip` (toggle), `Screen` (page shell), `Note` (inline status or error).
+- `LangToggle` (हिं / EN) and `useLang()` from `src/ui/lang.tsx`; `Bi` shows a `{ hi, en }` pair in the chosen language. `Button` (variants `primary`, `secondary`, `danger`), `Chip` (toggle), `Screen` (page shell), `Note` (inline status or error).
 - `SodiumMap`: MapLibre on Amazon Location's dark Monochrome style, with `glows` for hotspot dots.
 - `api`: typed functions for every backend route; the shapes in `src/api/types.ts` are the contract.

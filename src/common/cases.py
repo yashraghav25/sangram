@@ -44,15 +44,25 @@ def _dec(x: float) -> Decimal:
     return Decimal(str(round(x, 6)))
 
 
+FLAGS_HI = {
+    "woman": "महिला",
+    "children": "साथ में बच्चे",
+    "elderly": "बुज़ुर्ग",
+    "injured": "चोट लगी है",
+    "unresponsive": "जवाब नहीं दे रहे",
+    "no_blanket": "कंबल नहीं है",
+}
+
+
 def describe(case: dict) -> tuple[str, str]:
     people = int(case.get("people", 1))
     where = case.get("landmark") or f"{float(case['lat']):.5f}, {float(case['lon']):.5f}"
-    flags = ", ".join(case.get("flags", []))
+    flags = list(case.get("flags", []))
     en = f"{people} {'person' if people == 1 else 'people'} sleeping out in the cold near {where}"
     hi = f"{where} के पास {people} व्यक्ति ठंड में बाहर सो रहे हैं"
     if flags:
-        en += f" ({flags})"
-        hi += f" ({flags})"
+        en += f" ({', '.join(flags)})"
+        hi += f" ({', '.join(FLAGS_HI.get(f, f) for f in flags)})"
     return en, hi
 
 
@@ -96,6 +106,8 @@ class CaseStore:
             "timeline": [{"at": now.isoformat(), "event": "opened"}],
             "expires_at": int((now + timedelta(days=CASE_TTL_DAYS)).timestamp()),
         }
+        if case.get("photo_id"):
+            item["photo_id"] = case["photo_id"]
         try:
             self.table.put_item(Item=item, ConditionExpression="attribute_not_exists(sk)")
         except ClientError as e:

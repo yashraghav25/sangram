@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from common import auth, cases, shelters
+from common import auth, cases, photos, shelters
 from common import city as cities
 
 RECENT_HOURS = 48
@@ -135,7 +135,15 @@ def summary(case: dict) -> dict:
     }
 
 
-def claim(event, store: cases.CaseStore, shelter_items: list[dict], city: dict, now: datetime) -> dict:
+def claim(
+    event,
+    store: cases.CaseStore,
+    shelter_items: list[dict],
+    city: dict,
+    now: datetime,
+    photo_store: photos.Photos | None = None,
+    volunteers=None,
+) -> dict:
     case_id = event["pathParameters"]["case_id"]
     try:
         body = _body(event)
@@ -151,15 +159,19 @@ def claim(event, store: cases.CaseStore, shelter_items: list[dict], city: dict, 
     ):
         current = store.get(case_id)
         if current.get("claimed_by") == rid:
-            return _response(200, view(current, shelter_items, city, rid))
+            return _response(200, view(current, shelter_items, city, rid, photo_store))
         return _response(409, {"error": "already taken", "status": current["status"]})
     # The workflow may already be offering the next tier; whichever step is
     # waiting now is the one to resume, and a late offer step resumes itself.
     store.resume(store.get(case_id).get("offer_token"), {"claimed_by": rid})
-    return _response(200, view(store.get(case_id), shelter_items, city, rid))
+    if volunteers is not None and (_responder(case, rid) or {}).get("tier") == "volunteer":
+        volunteers.count_case(rid)
+    return _response(200, view(store.get(case_id), shelter_items, city, rid, photo_store))
 
 
-def view_case(event, store: cases.CaseStore, shelter_items: list[dict], city: dict) -> dict:
+def view_case(
+    event, store: cases.CaseStore, shelter_items: list[dict], city: dict, photo_store: photos.Photos | None = None
+) -> dict:
     try:
         body = _body(event)
     except ValueError:
@@ -168,7 +180,7 @@ def view_case(event, store: cases.CaseStore, shelter_items: list[dict], city: di
     rid = _authorised(case, body)
     if rid is None:
         return _response(403, {"error": "unknown case or wrong code"})
-    return _response(200, view(case, shelter_items, city, rid))
+    return _response(200, view(case, shelter_items, city, rid, photo_store))
 
 
 def case_status(event, store: cases.CaseStore) -> dict:
@@ -205,14 +217,17 @@ def outcome(event, store: cases.CaseStore, now: datetime) -> dict:
     return _response(200, {"case_id": case_id, "status": "closed", "outcome": result})
 
 
-def view(case: dict, shelter_items: list[dict], city: dict, rid: str) -> dict:
+def view(case: dict, shelter_items: list[dict], city: dict, rid: str, photo_store: photos.Photos | None = None) -> dict:
     lat, lon = float(case["lat"]), float(case["lon"])
     flags = frozenset(case.get("flags", []))
+    you_claimed = case.get("claimed_by") == rid
     return {
         "case_id": case["case_id"],
         "status": case["status"],
         "claimed_by": case.get("claimed_by"),
-        "you_claimed": case.get("claimed_by") == rid,
+        "you_claimed": you_claimed,
+        # Only the one responder on their way sees the spot's photo, never everyone offered the case.
+        "photo_url": photo_store.blurred_url(case.get("photo_id")) if photo_store and you_claimed else None,
         "lat": lat,
         "lon": lon,
         "landmark": case.get("landmark", ""),
@@ -243,9 +258,12 @@ def handler(event, context):
     if route == "GET /cases/{case_id}/status":
         return case_status(event, store)
     if route == "POST /cases/{case_id}/view":
-        return view_case(event, store, IntakeStore(city["id"]).shelter_items(), city)
+        return view_case(event, store, IntakeStore(city["id"]).shelter_items(), city, photos.from_env())
     if route == "POST /cases/{case_id}/claim":
-        return claim(event, store, IntakeStore(city["id"]).shelter_items(), city, now)
+        from volunteers.app import Store as VolunteerStore
+
+        shelter_items = IntakeStore(city["id"]).shelter_items()
+        return claim(event, store, shelter_items, city, now, photos.from_env(), VolunteerStore(city["id"]))
     if route == "POST /cases/{case_id}/outcome":
         return outcome(event, store, now)
     if route == "GET /outbox":

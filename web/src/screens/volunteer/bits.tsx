@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Bi, Button, Note } from "../../ui";
-import type { ApiProblem } from "./copy";
+import { Bi, Button, Note, useLang } from "../../ui";
+import { type ApiProblem, t } from "./copy";
 import type { Text } from "./profile";
 
 export function Title({ text }: { text: Text }) {
@@ -77,7 +77,7 @@ export function ApiProblemNote({ problem, onSignIn }: { problem: ApiProblem | nu
       )}
       {problem.signInAgain && onSignIn && (
         <Button onClick={onSignIn}>
-          <Bi text={{ hi: "फिर से साइन इन करें", en: "Sign in again" }} />
+          <Bi text={t.signInAgain} />
         </Button>
       )}
     </div>
@@ -136,8 +136,9 @@ export function PasswordInput({
   autoComplete: "current-password" | "new-password";
 }) {
   const [shown, setShown] = useState(false);
+  const { lang } = useLang();
   return (
-    <>
+    <div className="vol-password">
       <input
         {...aria}
         className="vol-input"
@@ -146,10 +147,15 @@ export function PasswordInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <label className="vol-check">
-        <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
-        <Bi text={{ hi: "पासवर्ड दिखाएँ", en: "Show password" }} />
-      </label>
-    </>
+      <button
+        type="button"
+        className="vol-reveal"
+        aria-label={t.field.showPassword[lang]}
+        aria-pressed={shown}
+        onClick={() => setShown((v) => !v)}
+      >
+        {(shown ? t.field.hide : t.field.show)[lang]}
+      </button>
+    </div>
   );
 }

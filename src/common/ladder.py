@@ -5,6 +5,9 @@ from datetime import datetime
 from common.responders import Responder, in_window
 
 URGENT = frozenset({"unresponsive", "injured"})
+# Volunteers are self-registered and unvetted, so they are never sent alone to
+# a woman or children sleeping out; shelter staff and rescue teams are.
+NO_VOLUNTEERS = frozenset({"woman", "children"})
 DEFAULT_WAIT_MINUTES = {"caretaker": 8, "volunteer": 10, "rescue_team": 15}
 MIN_WAIT_MINUTES = 3
 
@@ -56,7 +59,7 @@ def build(
             }
         )
 
-    if volunteers:
+    if volunteers and not flags & NO_VOLUNTEERS:
         tiers.append(
             {
                 "name": "volunteer",

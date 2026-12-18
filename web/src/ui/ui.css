@@ -126,3 +126,31 @@
 .note[data-tone] .bi-second {
   color: inherit;
 }
+
+.lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--mist);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--fog);
+}
+
+.lang-toggle button {
+  min-width: 48px;
+  min-height: 40px;
+  padding: 0 var(--gap-3);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lichen);
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lang-toggle button[aria-pressed="true"] {
+  background: var(--mist);
+  color: var(--frost);
+}

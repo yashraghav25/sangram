@@ -3,51 +3,35 @@ import { ApiError } from "../../api/types";
 import type { Text } from "./profile";
 
 export const t = {
+  screen: { hi: "Sangram स्वयंसेवक", en: "Sangram volunteers" },
+  role: { hi: "स्वयंसेवक", en: "Volunteers" },
   checking: { hi: "आपका खाता देख रहे हैं", en: "Checking your account" },
   loadingProfile: { hi: "आपकी प्रोफ़ाइल ला रहे हैं", en: "Loading your profile" },
+  loadFailed: { hi: "प्रोफ़ाइल नहीं खुल पाई", en: "Your profile did not load" },
   tryAgain: { hi: "फिर कोशिश करें", en: "Try again" },
+  signInAgain: { hi: "फिर से साइन इन करें", en: "Sign in again" },
   back: { hi: "वापस", en: "Back" },
   signOut: { hi: "साइन आउट करें", en: "Sign out" },
   signingOut: { hi: "साइन आउट हो रहा है", en: "Signing out" },
+  signOutFailed: { hi: "साइन आउट नहीं हो पाया। फिर कोशिश करें।", en: "Signing out did not work. Try again." },
 
   demo: {
-    hi: "डेमो: कोई खाता नहीं बनता, कोई SMS नहीं जाता।",
-    en: "Demo: no account is created and no SMS is sent.",
+    hi: "डेमो: कोई खाता नहीं बनता, कोई SMS या ईमेल नहीं जाता।",
+    en: "Demo: no account is created and no SMS or email is sent.",
   },
 
   intro: {
-    title: { hi: "ठंडी रात में किसी को रैन बसेरे तक पहुँचाएँ", en: "Help someone reach a shelter bed on a cold night" },
-    lead: {
-      hi: "दिल्ली की सर्दियों में हर रात हज़ारों लोग फ़्लाईओवर के नीचे, स्टेशनों और मंदिरों के बाहर सोते हैं। जब कोई राहगीर Sangram पर बताता है कि कोई बाहर सो रहा है, तो हम उस इलाके के स्वयंसेवक से पूछते हैं कि क्या वे जा सकते हैं।",
-      en: "Every winter night in Delhi, thousands of people sleep under flyovers and outside stations and temples. When a passer-by tells Sangram that someone is sleeping out, we ask a volunteer who covers that area whether they can go.",
+    title: { hi: "ठंडी रात में किसी को रैन बसेरे तक पहुँचाएँ", en: "Help someone reach a shelter on a cold night" },
+    body: {
+      hi: "जब कोई राहगीर बताता है कि आपके पास कोई बाहर सो रहा है, तो Sangram आपसे पूछ सकता है कि क्या आप जा सकते हैं। कंबल या चाय ले जाएँ, बात करें, और वे चाहें तो रैन बसेरे तक पहुँचने में मदद करें। इलाका और समय आप ख़ुद चुनते हैं।",
+      en: "When a passer-by reports someone sleeping out near you, Sangram can ask you to go. Bring a blanket or tea, talk with them, and help them reach a shelter if they want. You choose your area and hours.",
     },
-    doing: {
-      hi: "आप कंबल, चाय या खाना लेकर जाते हैं, उनसे बात करते हैं, और अगर वे चाहें तो पास के रैन बसेरे तक पहुँचने में मदद करते हैं। आपसे सिर्फ़ आपके चुने हुए इलाके और समय में पूछा जाता है।",
-      en: "You bring a blanket, tea or food, talk with them, and if they want, help them reach the nearest shelter. You are only asked within the area and hours you choose.",
+    safety: {
+      hi: "किसी महिला या बच्चों से जुड़े केस सिर्फ़ रैन बसेरे के स्टाफ़ और बचाव दल को जाते हैं।",
+      en: "Reports about a woman or children go only to shelter staff and rescue teams.",
     },
-    approvalTitle: { hi: "जगह दिखाने से पहले मंज़ूरी", en: "Approval comes before any location" },
-    approval: {
-      hi: "Sangram आपको किसी की जगह तभी दिखाता है जब कोई साथी संस्था, जैसे कोई NGO या गुरुद्वारा, आपको मंज़ूरी दे दे।",
-      en: "Sangram shows you where someone is only after a partner organisation, such as an NGO or a gurudwara, has approved you.",
-    },
-    why: {
-      hi: "बाहर सोने वाले लोग रात में बहुत असुरक्षित होते हैं, ख़ासकर महिलाएँ। यह फ़ॉर्म कोई भी भर सकता है, ग़लत इरादे वाला भी। इसलिए उनकी जगह सिर्फ़ उन लोगों तक जाती है जिनके लिए कोई जानी-पहचानी संस्था ज़िम्मेदारी ले। यह आप पर शक नहीं, उनकी हिफ़ाज़त है।",
-      en: "People sleeping out are very exposed at night, women most of all. Anyone can fill in this form, including someone with bad intentions. So a location only goes to people a known organisation will vouch for. It is not suspicion of you; it is protection for them.",
-    },
-    stepsTitle: { hi: "कैसे जुड़ें", en: "How to join" },
-    steps: [
-      { hi: "ईमेल और मोबाइल नंबर से खाता बनाएँ।", en: "Create an account with your email and mobile number." },
-      {
-        hi: "बताएँ कि आप कहाँ, कब और क्या लेकर मदद कर सकते हैं।",
-        en: "Say where and when you can help, and what you can bring.",
-      },
-      {
-        hi: "साथी संस्था की मंज़ूरी के बाद, आपके इलाके के केस आपके समय में SMS पर आएँगे।",
-        en: "Once a partner organisation approves you, cases in your area reach you by SMS during your hours.",
-      },
-    ],
     create: { hi: "खाता बनाएँ", en: "Create an account" },
-    haveAccount: { hi: "मेरा खाता है, साइन इन करें", en: "I have an account: sign in" },
+    signIn: { hi: "मेरा खाता है, साइन इन करें", en: "I have an account: sign in" },
   },
 
   field: {
@@ -61,6 +45,8 @@ export const t = {
       en: "At least 10 characters, with a lowercase letter and a number.",
     },
     showPassword: { hi: "पासवर्ड दिखाएँ", en: "Show password" },
+    show: { hi: "दिखाएँ", en: "Show" },
+    hide: { hi: "छिपाएँ", en: "Hide" },
     code: { hi: "6 अंकों का कोड", en: "6-digit code" },
   },
 
@@ -71,6 +57,7 @@ export const t = {
       hi: "पासवर्ड में कम से कम 10 अक्षर, एक छोटा अंग्रेज़ी अक्षर और एक अंक चाहिए।",
       en: "The password needs at least 10 characters, a lowercase letter and a number.",
     },
+    typePassword: { hi: "पासवर्ड लिखें।", en: "Type your password." },
     code: { hi: "कोड के सभी 6 अंक लिखें।", en: "Type all 6 digits of the code." },
   },
 
@@ -100,8 +87,8 @@ export const t = {
     resending: { hi: "कोड भेज रहे हैं", en: "Sending the code" },
     resent: { hi: "नया कोड भेज दिया है।", en: "A new code is on its way." },
     pilot: {
-      hi: "पायलट के दौरान कोड सिर्फ़ पहले से दर्ज फ़ोन नंबरों पर पहुँच सकते हैं। दो मिनट में कोड न आए, तो जिस साथी संस्था ने आपको बुलाया है उससे अपना नंबर दर्ज करवाएँ, फिर कोड दोबारा भेजें।",
-      en: "Codes can only reach pre-registered phones during the pilot. If no code arrives within two minutes, ask the partner organisation that invited you to register your number, then send the code again.",
+      hi: "पायलट के दौरान कोड सिर्फ़ उन नंबरों पर पहुँचता है जिन्हें Sangram टीम ने जोड़ा है। दो मिनट में कोड न आए, तो Sangram टीम से अपना नंबर जुड़वाएँ, फिर कोड दोबारा भेजें।",
+      en: "During the pilot, codes reach only numbers the Sangram team has added. If no code arrives in two minutes, ask the Sangram team to add yours, then send the code again.",
     },
     alreadyConfirmed: {
       hi: "यह फ़ोन नंबर पहले ही पक्का हो चुका है। अपने पासवर्ड से साइन इन करें।",
@@ -153,11 +140,11 @@ export const t = {
     titleNew: { hi: "आप कहाँ और कब मदद कर सकते हैं", en: "Where and when you can help" },
     titleEdit: { hi: "प्रोफ़ाइल बदलें", en: "Edit your profile" },
     leadNew: {
-      hi: "यह जानकारी साथी संस्था देखेगी और इसी से तय होगा कि कौन-से केस आपसे पूछे जाएँ।",
-      en: "The partner organisation reads this, and it decides which cases you are asked about.",
+      hi: "इसी से तय होता है कि कौन-से केस आपको भेजे जाएँ। सहेजते ही आप सक्रिय हो जाते हैं।",
+      en: "This decides which cases are offered to you. You're active as soon as you save it.",
     },
     name: { hi: "आपका नाम", en: "Your name" },
-    nameHint: { hi: "साथी संस्था आपको इसी नाम से पहचानेगी।", en: "The partner organisation will know you by this name." },
+    nameHint: { hi: "Sangram के ऑपरेटर आपको इसी नाम से पहचानेंगे।", en: "Sangram's operators will know you by this name." },
     orgType: { hi: "आप किसकी ओर से आ रहे हैं", en: "Who you are volunteering with" },
     org: { hi: "संस्था, गुरुद्वारे या समूह का नाम", en: "Name of the organisation, gurudwara or group" },
     optional: { hi: "ज़रूरी नहीं", en: "Optional" },
@@ -187,13 +174,23 @@ export const t = {
     until: { hi: "कब तक", en: "Until" },
     offers: { hi: "आप क्या ला सकते हैं", en: "What you can bring" },
     languages: { hi: "आप कौन-सी भाषाएँ बोलते हैं", en: "Languages you speak" },
-    submitNew: { hi: "मंज़ूरी के लिए भेजें", en: "Send for approval" },
-    sendingNew: { hi: "भेज रहे हैं", en: "Sending" },
+    email: { hi: "जब मेरे पास किसी को मदद चाहिए, मुझे ईमेल करें", en: "Email me when someone near me needs help" },
+    emailFirst: (to: string | null): Text => ({
+      hi: `AWS पहले ${to ?? "आपके ईमेल"} पर पुष्टि का ईमेल भेजेगा। उसका लिंक खोलने के बाद ही केस ईमेल पर आएँगे।`,
+      en: `AWS first sends a confirmation email to ${to ?? "your email"}. Cases come by email only after you click its link.`,
+    }),
+    emailAlreadyOn: (to: string | null): Text => ({
+      hi: `ईमेल अलर्ट चालू हैं${to ? `: ${to}` : "।"}`,
+      en: `Email alerts are on${to ? `: ${to}` : "."}`,
+    }),
+    submitNew: { hi: "प्रोफ़ाइल सहेजें", en: "Save my profile" },
+    sendingNew: { hi: "सहेज रहे हैं", en: "Saving" },
     submitEdit: { hi: "बदलाव सहेजें", en: "Save changes" },
     savingEdit: { hi: "सहेज रहे हैं", en: "Saving" },
     cancel: { hi: "रहने दें", en: "Cancel" },
-    fixBelow: { hi: "कुछ जवाब अधूरे हैं। नीचे देखें।", en: "Some answers need fixing. See below." },
+    fixBelow: { hi: "कुछ जवाब अधूरे हैं। ऊपर देखें।", en: "Some answers need fixing. See above." },
     rejected: { hi: "सर्वर ने यह प्रोफ़ाइल नहीं ली:", en: "The server did not accept this profile:" },
+    emailRejected: { hi: "ईमेल अलर्ट चालू नहीं हो पाए:", en: "Email alerts could not be turned on:" },
     deleted: {
       hi: "आपकी प्रोफ़ाइल मिट गई। आपका खाता अब भी है।",
       en: "Your profile is deleted. Your account is still here.",
@@ -201,22 +198,28 @@ export const t = {
   },
 
   view: {
-    pending: { hi: "साथी संस्था की मंज़ूरी का इंतज़ार है", en: "Waiting for approval by a partner organisation" },
-    pendingBody: {
-      hi: "मंज़ूरी से पहले आपको न कोई केस भेजा जाएगा, न किसी की जगह दिखाई जाएगी।",
-      en: "Until then you will not be sent any cases or shown anyone's location.",
+    active: { hi: "आप सक्रिय हैं", en: "You're active" },
+    activeBody: {
+      hi: "आपके समय में आपके आसपास के केस आपको भेजे जा सकते हैं। किसी महिला या बच्चों से जुड़े केस सिर्फ़ रैन बसेरे के स्टाफ़ और बचाव दल को जाते हैं। कुछ ग़लत हो, तो ऑपरेटर आपको केस भेजना रोक सकते हैं।",
+      en: "Cases near you during your hours can be offered to you. Reports about a woman or children go only to shelter staff and rescue teams. If something goes wrong, operators can stop offers.",
     },
-    approved: (partner: string): Text => ({ hi: `${partner} ने मंज़ूरी दी है`, en: `Approved by ${partner}` }),
-    approvedBody: {
-      hi: "अब आपके इलाके और समय में आए केस आपसे पूछे जा सकते हैं।",
-      en: "Cases in your area and hours can now be offered to you.",
+    blocked: {
+      hi: "अभी आपको केस नहीं भेजे जा रहे हैं; इसके बारे में बात करने के लिए Sangram टीम से संपर्क करें।",
+      en: "Cases are no longer being offered to you; to talk about it, contact the Sangram team.",
     },
+    taken: (n: number): Text => ({ hi: "केस आपने लिए", en: n === 1 ? "case taken" : "cases taken" }),
     smsOn: (phone: string): Text => ({ hi: `SMS अलर्ट चालू हैं: ${phone}`, en: `SMS alerts are on: ${phone}` }),
     smsOnNoPhone: { hi: "SMS अलर्ट चालू हैं।", en: "SMS alerts are on." },
     smsOff: {
       hi: "SMS अलर्ट बंद हैं, क्योंकि आपका फ़ोन नंबर पक्का नहीं हुआ है।",
       en: "SMS alerts are off because your phone number is not confirmed.",
     },
+    emailOff: { hi: "ईमेल अलर्ट बंद हैं।", en: "Email alerts are off." },
+    emailPending: {
+      hi: "अपना इनबॉक्स देखें और AWS से आए ईमेल में पुष्टि का लिंक खोलें।",
+      en: "Check your inbox and click the confirmation link from AWS.",
+    },
+    checkAgain: { hi: "लिंक खोल लिया, फिर से देखें", en: "I clicked it: check again" },
     area: { hi: "इलाका", en: "Area" },
     hours: { hi: "समय", en: "Hours" },
     offers: { hi: "ला सकते हैं", en: "Can bring" },
@@ -224,14 +227,14 @@ export const t = {
     org: { hi: "किसकी ओर से", en: "With" },
     none: { hi: "कुछ नहीं चुना", en: "Nothing chosen" },
     saved: (when: Text): Text => ({ hi: `आख़िरी बार ${when.hi} को सहेजा`, en: `Last saved ${when.en}` }),
-    sentForApproval: { hi: "प्रोफ़ाइल मंज़ूरी के लिए भेज दी है।", en: "Your profile is sent for approval." },
+    created: { hi: "प्रोफ़ाइल सहेज ली।", en: "Profile saved." },
     changesSaved: { hi: "बदलाव सहेज लिए।", en: "Changes saved." },
     edit: { hi: "प्रोफ़ाइल बदलें", en: "Edit profile" },
     delete: { hi: "प्रोफ़ाइल मिटाएँ", en: "Delete profile" },
     deleteTitle: { hi: "प्रोफ़ाइल मिटाएँ?", en: "Delete your profile?" },
     deleteBody: {
-      hi: "इससे आपका इलाका, समय और मंज़ूरी मिट जाएँगे, और आपको केस आने बंद हो जाएँगे। आपका खाता नहीं मिटेगा: आप फिर साइन इन करके नई प्रोफ़ाइल बना सकते हैं, पर उसे दोबारा मंज़ूरी लेनी होगी।",
-      en: "This removes your area, hours and approval, and cases stop coming to you. Your account stays: you can sign in and make a new profile, but it will need approval again.",
+      hi: "इससे आपका इलाका और समय मिट जाएँगे, और आपको केस आने बंद हो जाएँगे। आपका खाता नहीं मिटेगा: आप कभी भी साइन इन करके नई प्रोफ़ाइल बना सकते हैं।",
+      en: "This removes your area and hours, and cases stop coming to you. Your account stays: you can sign in and make a new profile any time.",
     },
     deleteYes: { hi: "हाँ, प्रोफ़ाइल मिटाएँ", en: "Yes, delete my profile" },
     deleting: { hi: "मिटा रहे हैं", en: "Deleting" },
@@ -254,11 +257,11 @@ export const OFFER_TEXT: Record<Offer, Text> = {
   first_aid: { hi: "प्राथमिक उपचार", en: "First aid" },
 };
 
-export const LANGUAGE_TEXT: Record<Language, { name: string; en: string; dir?: "rtl" }> = {
-  hi: { name: "हिंदी", en: "Hindi" },
-  en: { name: "English", en: "English" },
-  pa: { name: "ਪੰਜਾਬੀ", en: "Punjabi" },
-  ur: { name: "اردو", en: "Urdu", dir: "rtl" },
+export const LANGUAGE_TEXT: Record<Language, Text> = {
+  hi: { hi: "हिंदी", en: "Hindi" },
+  en: { hi: "अंग्रेज़ी", en: "English" },
+  pa: { hi: "पंजाबी", en: "Punjabi" },
+  ur: { hi: "उर्दू", en: "Urdu" },
 };
 
 const NETWORK: Text = {

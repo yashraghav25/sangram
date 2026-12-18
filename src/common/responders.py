@@ -2,8 +2,8 @@
 
 Contact details from public lists (DUSIB caretakers, rescue teams) are never
 messaged automatically: their channel is "outbox", which records what would be
-sent so a control-room operator can call. Only people who registered and
-verified their own number may get "sms".
+sent so a control-room operator can call. Only volunteers who registered
+themselves may get "sms" (a verified number) or "email" (a confirmed address).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import time
 
 TIERS = ("caretaker", "volunteer", "rescue_team", "control_room", "municipal")
-CHANNELS = ("outbox", "sms")
+CHANNELS = ("outbox", "sms", "email")
 
 
 @dataclass(frozen=True)

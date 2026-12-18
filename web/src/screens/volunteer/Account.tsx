@@ -84,7 +84,7 @@ export function SignUp({
   }
 
   return (
-    <form className="vol-stack" onSubmit={submit} noValidate>
+    <form className="vol-stack vol-auth" onSubmit={submit} noValidate>
       <Title text={t.signUp.title} />
       <Field label={t.field.email} error={show("email")}>
         {(aria) => <EmailInput aria={aria} value={email} onChange={setEmail} />}
@@ -171,7 +171,7 @@ export function Confirm({
   }
 
   return (
-    <form className="vol-stack" onSubmit={submit} noValidate>
+    <form className="vol-stack vol-auth" onSubmit={submit} noValidate>
       <Title text={t.confirm.title} />
       {deliveryFailed ? (
         <div className="vol-stack-2">
@@ -227,7 +227,7 @@ export function SignIn({
   const task = useTask(authProblem);
   const errors = {
     email: emailOk(email) ? null : t.invalid.email,
-    password: password ? null : { hi: "पासवर्ड लिखें।", en: "Type your password." },
+    password: password ? null : t.invalid.typePassword,
   };
 
   function submit(ev: FormEvent) {
@@ -259,7 +259,7 @@ export function SignIn({
   }
 
   return (
-    <form className="vol-stack" onSubmit={submit} noValidate>
+    <form className="vol-stack vol-auth" onSubmit={submit} noValidate>
       <Title text={t.signIn.title} />
       {notice && <Status text={notice} tone="success" />}
       <Field label={t.field.email} error={checked ? errors.email : null}>
@@ -308,7 +308,7 @@ export function Forgot({
   }
 
   return (
-    <form className="vol-stack" onSubmit={submit} noValidate>
+    <form className="vol-stack vol-auth" onSubmit={submit} noValidate>
       <Title text={t.forgot.title} />
       <p>
         <Bi text={t.forgot.body} />
@@ -362,7 +362,7 @@ export function Reset({
   }
 
   return (
-    <form className="vol-stack" onSubmit={submit} noValidate>
+    <form className="vol-stack vol-auth" onSubmit={submit} noValidate>
       <Title text={t.forgot.title} />
       <div className="vol-stack-2">
         <p>

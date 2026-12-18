@@ -41,7 +41,19 @@ export type Hotspot = {
 };
 
 // POST /reports
-export type ReportRequest = { lat: number; lon: number; people?: number; flags?: Flag[]; landmark?: string };
+export type ReportRequest = {
+  lat: number;
+  lon: number;
+  people?: number;
+  flags?: Flag[];
+  landmark?: string;
+  /** From POST /photos; the photo is blurred server-side before any responder can see it. */
+  photo_id?: string;
+};
+
+// POST /photos: a presigned S3 POST for one JPEG (max 5 MB). Faces are blurred
+// by Rekognition and the original deleted before the photo can be viewed.
+export type PhotoUpload = { photo_id: string; upload: { url: string; fields: Record<string, string> } };
 export type ReportResponse = {
   report_id: string;
   case_id: string | null;
@@ -75,6 +87,8 @@ export type CaseView = {
   status: CaseStatus;
   claimed_by: string | null;
   you_claimed: boolean;
+  /** Short-lived link to the face-blurred photo of the spot, or null if none was taken or it is still being blurred. */
+  photo_url: string | null;
   lat: number;
   lon: number;
   landmark: string;
@@ -124,10 +138,10 @@ export type CaseSummary = {
 export type OutboxMessage = {
   case_id: string;
   kind: "offer" | "recheck" | "unanswered" | "gap_letter";
-  to: { id: string; tier: string; name: string; phone?: string; channel: "outbox" | "sms" };
+  to: { id: string; tier: string; name: string; phone?: string; channel: "outbox" | "sms" | "email" };
   en: string;
   hi: string;
-  status: "not_sent" | "queued";
+  status: "not_sent" | "queued" | "sent" | "failed";
   created_at: string;
   claim?: { path: string; responder_id: string; code: string };
   letter?: GapLetter;
@@ -154,17 +168,20 @@ export type VolunteerProfileInput = {
   hours: { start: string; end: string };
   can_offer?: Offer[];
   languages?: Language[];
+  email_alerts?: boolean;
 };
-export type VolunteerProfile = VolunteerProfileInput & {
+export type VolunteerProfile = Omit<VolunteerProfileInput, "email_alerts"> & {
   sms_alerts: boolean;
   phone: string | null;
   updated_at: string;
-  approved: boolean;
-  approved_by: string | null;
+  /** Offers by email to the account's verified address; AWS sends a confirmation email first. */
+  email_alerts: "off" | "pending_confirmation" | "on";
+  blocked: boolean;
+  cases_taken: number;
 };
 
 // GET /volunteers (operators)
-export type VolunteerRecord = VolunteerProfile & { id: string };
+export type VolunteerRecord = VolunteerProfile & { id: string; block_reason?: string | null; blocked_by?: string | null };
 
 export class ApiError extends Error {
   status: number;

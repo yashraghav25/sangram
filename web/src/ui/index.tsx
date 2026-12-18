@@ -1,12 +1,13 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import { type Lang, type Pair, useLang } from "./lang";
 import "./ui.css";
 
-export type Lang = "hi" | "en";
-export type Pair = { hi: ReactNode; en: ReactNode };
+export { LangProvider, LangToggle, useLang } from "./lang";
+export type { Lang, Pair };
 
+// `lead` is unused since the language toggle; it stays so older call sites still compile.
 export function Bi({
   text,
-  lead = "hi",
   as: Tag = "span",
   className,
 }: {
@@ -15,13 +16,10 @@ export function Bi({
   as?: "span" | "p" | "h1" | "h2" | "h3" | "div";
   className?: string;
 }) {
-  const second: Lang = lead === "hi" ? "en" : "hi";
+  const { lang } = useLang();
   return (
-    <Tag className={["bi", className].filter(Boolean).join(" ")}>
-      <span lang={lead}>{text[lead]}</span>
-      <span lang={second} className="bi-second">
-        {text[second]}
-      </span>
+    <Tag className={["bi", className].filter(Boolean).join(" ")} lang={lang}>
+      {text[lang]}
     </Tag>
   );
 }

@@ -1,15 +1,17 @@
+import { useLang } from "../../ui";
 import { spanMinutes, toMin } from "./profile";
 
 const STRIP_TICKS = [
-  { at: 0, hi: "दोपहर 12" },
-  { at: 25, hi: "शाम 6" },
-  { at: 50, hi: "रात 12" },
-  { at: 75, hi: "सुबह 6" },
-  { at: 100, hi: "दोपहर 12" },
+  { at: 0, hi: "दोपहर 12", en: "noon" },
+  { at: 25, hi: "शाम 6", en: "6 pm" },
+  { at: 50, hi: "रात 12", en: "midnight" },
+  { at: 75, hi: "सुबह 6", en: "6 am" },
+  { at: 100, hi: "दोपहर 12", en: "noon" },
 ];
 
 /** The day drawn noon to noon, so a night shift is one unbroken lit band. */
 export function NightStrip({ start, end }: { start: string; end: string }) {
+  const { lang } = useLang();
   const from = (toMin(start) - 720 + 1440) % 1440;
   const span = spanMinutes(start, end);
   const bands =
@@ -30,10 +32,10 @@ export function NightStrip({ start, end }: { start: string; end: string }) {
           />
         ))}
       </div>
-      <div className="vol-strip-ticks" lang="hi">
+      <div className="vol-strip-ticks">
         {STRIP_TICKS.map((tick) => (
           <span key={tick.at} style={{ left: `${tick.at}%` }}>
-            {tick.hi}
+            {tick[lang]}
           </span>
         ))}
       </div>

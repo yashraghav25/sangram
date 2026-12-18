@@ -1,8 +1,9 @@
+import { config } from "../../config";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { VolunteerProfile } from "../../api/types";
 import { SodiumMap } from "../../map/SodiumMap";
-import { Bi, Button } from "../../ui";
-import { Action, ApiProblemNote, Status } from "./bits";
+import { Bi, Button, useLang } from "../../ui";
+import { Action, ApiProblemNote, Status, TextLink } from "./bits";
 import { apiProblem, LANGUAGE_TEXT, OFFER_TEXT, ORG_TYPE_TEXT, t } from "./copy";
 import { useTask } from "./hooks";
 import { NightStrip } from "./NightStrip";
@@ -34,23 +35,28 @@ function Row({ label, children }: { label: Text; children: ReactNode }) {
 
 export function ProfileView({
   profile,
+  account,
   notice,
   remove,
   onEdit,
   onDeleted,
   onSignIn,
+  onRefresh,
 }: {
   profile: VolunteerProfile;
+  account: string | null;
   notice?: Text;
   remove: () => Promise<void>;
   onEdit: () => void;
   onDeleted: () => void;
   onSignIn: () => void;
+  onRefresh: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const task = useTask(apiProblem);
   const heading = useRef<HTMLHeadingElement>(null);
   const confirmTitle = useRef<HTMLHeadingElement>(null);
+  const { lang } = useLang();
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -64,6 +70,7 @@ export function ProfileView({
   const { area, hours } = profile;
   const offers = profile.can_offer ?? [];
   const langs = profile.languages ?? [];
+  const list = (items: Text[]) => items.map((x) => x[lang]).join(", ");
 
   return (
     <div className="vol-stack">
@@ -71,14 +78,29 @@ export function ProfileView({
         {profile.name}
       </h1>
 
-      <section className="vol-status" data-approved={profile.approved || undefined} aria-live="polite">
-        <p className="vol-status-line">
-          <Bi text={profile.approved ? t.view.approved(profile.approved_by ?? "") : t.view.pending} />
+      <section className="vol-status" data-blocked={profile.blocked || undefined} aria-live="polite">
+        {profile.blocked ? (
+          <p className="vol-status-line">
+            <Bi text={t.view.blocked} />
+          </p>
+        ) : (
+          <>
+            <p className="vol-status-line">
+              <Bi text={t.view.active} />
+            </p>
+            <p className="vol-quiet">
+              <Bi text={t.view.activeBody} />
+            </p>
+          </>
+        )}
+        <p className="vol-taken">
+          <span className="vol-number">{profile.cases_taken.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")}</span>
+          <Bi text={t.view.taken(profile.cases_taken)} />
         </p>
-        <p className="vol-quiet">
-          <Bi text={profile.approved ? t.view.approvedBody : t.view.pendingBody} />
-        </p>
-        <p className="vol-sms" data-on={profile.sms_alerts || undefined}>
+      </section>
+
+      <ul className="vol-alerts" aria-live="polite">
+        <li data-on={profile.sms_alerts || undefined}>
           <Bi
             text={
               profile.sms_alerts
@@ -88,8 +110,23 @@ export function ProfileView({
                 : t.view.smsOff
             }
           />
-        </p>
-      </section>
+        </li>
+        {config.features.emailAlerts && (
+        <li
+          data-on={profile.email_alerts === "on" || undefined}
+          data-todo={profile.email_alerts === "pending_confirmation" || undefined}
+        >
+          {profile.email_alerts === "pending_confirmation" ? (
+            <>
+              <Bi text={t.view.emailPending} />
+              <TextLink text={t.view.checkAgain} onClick={onRefresh} />
+            </>
+          ) : (
+            <Bi text={profile.email_alerts === "on" ? t.form.emailAlreadyOn(account) : t.view.emailOff} />
+          )}
+        </li>
+        )}
+      </ul>
 
       {notice && <Status text={notice} tone="success" />}
 
@@ -104,7 +141,7 @@ export function ProfileView({
       </dl>
       <SodiumMap
         className="vol-map"
-        label={`${t.form.area.hi}. ${t.form.area.en}`}
+        label={t.form.area[lang]}
         center={{ lat: area.lat, lon: area.lon }}
         zoom={zoomFor(area.radius_m, area.lat)}
         area={area}
@@ -116,29 +153,10 @@ export function ProfileView({
           <NightStrip start={hours.start} end={hours.end} />
         </Row>
         <Row label={t.view.offers}>
-          {offers.length ? (
-            <Bi
-              text={{
-                hi: offers.map((o) => OFFER_TEXT[o].hi).join(", "),
-                en: offers.map((o) => OFFER_TEXT[o].en).join(", "),
-              }}
-            />
-          ) : (
-            <Bi text={t.view.none} />
-          )}
+          {offers.length ? <span>{list(offers.map((o) => OFFER_TEXT[o]))}</span> : <Bi text={t.view.none} />}
         </Row>
         <Row label={t.view.languages}>
-          {langs.length ? (
-            <span className="vol-langs">
-              {langs.map((l) => (
-                <span key={l} lang={l} dir={LANGUAGE_TEXT[l].dir}>
-                  {LANGUAGE_TEXT[l].name}
-                </span>
-              ))}
-            </span>
-          ) : (
-            <Bi text={t.view.none} />
-          )}
+          {langs.length ? <span>{list(langs.map((l) => LANGUAGE_TEXT[l]))}</span> : <Bi text={t.view.none} />}
         </Row>
       </dl>
       <p className="vol-quiet">

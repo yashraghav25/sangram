@@ -8,6 +8,7 @@ import {
   type Hotspot,
   type OutboxMessage,
   type OutcomeRequest,
+  type PhotoUpload,
   type ReportRequest,
   type ReportResponse,
   type ResponderCredentials,
@@ -43,6 +44,7 @@ const enc = encodeURIComponent;
 
 export const api = {
   report: (r: ReportRequest) => call<ReportResponse>("POST", "/reports", r),
+  photoUpload: () => call<PhotoUpload>("POST", "/photos"),
   caseStatus: (caseId: string) => call<CaseStatusView>("GET", `/cases/${enc(caseId)}/status`),
 
   viewCase: (caseId: string, c: ResponderCredentials) => call<CaseView>("POST", `/cases/${enc(caseId)}/view`, c),
@@ -56,9 +58,9 @@ export const api = {
   cases: () => call<{ cases: CaseSummary[] }>("GET", "/cases", undefined, "user"),
   outbox: () => call<{ outbox: OutboxMessage[] }>("GET", "/outbox", undefined, "user"),
   volunteers: () => call<{ volunteers: VolunteerRecord[] }>("GET", "/volunteers", undefined, "user"),
-  approveVolunteer: (id: string, partner: string) =>
-    call<VolunteerRecord>("POST", `/volunteers/${enc(id)}/approval`, { partner }, "user"),
-  revokeVolunteer: (id: string) => call<void>("DELETE", `/volunteers/${enc(id)}/approval`, undefined, "user"),
+  blockVolunteer: (id: string, reason: string) =>
+    call<VolunteerRecord>("POST", `/volunteers/${enc(id)}/block`, { reason }, "user"),
+  unblockVolunteer: (id: string) => call<void>("DELETE", `/volunteers/${enc(id)}/block`, undefined, "user"),
 
   myProfile: () => call<VolunteerProfile>("GET", "/volunteers/me", undefined, "user"),
   saveProfile: (p: VolunteerProfileInput) => call<VolunteerProfile>("PUT", "/volunteers/me", p, "user"),

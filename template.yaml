@@ -6,6 +6,25 @@ Parameters:
   CityId:
     Type: String
     Default: delhi
+  WebUrl:
+    Type: String
+    Default: https://preview-wj5n--sangram.amplify.app
+    Description: The web app, for the claim links emailed to volunteers
+  EmailOffers:
+    Type: String
+    Default: enabled
+    AllowedValues: [enabled, disabled]
+    Description: Email case offers to volunteers through SNS (needs sns:CreateTopic in the account)
+
+  Photos:
+    Type: String
+    Default: enabled
+    AllowedValues: [enabled, disabled]
+    Description: Photos of the spot with faces blurred (needs lambda:CreateFunction for the blur function)
+
+Conditions:
+  HasEmailOffers: !Equals [!Ref EmailOffers, enabled]
+  HasPhotos: !Equals [!Ref Photos, enabled]
 
 Globals:
   Function:
@@ -119,6 +138,7 @@ Resources:
           REPORTS_TABLE: !Ref ReportsTable
           SHELTERS_TABLE: !Ref SheltersTable
           RESPONDER_CHAIN_ARN: !Ref ResponderChain
+          PHOTOS_BUCKET: !If [HasPhotos, !Ref PhotosBucket, ""]
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ReportsTable
@@ -126,12 +146,26 @@ Resources:
             TableName: !Ref SheltersTable
         - StepFunctionsExecutionPolicy:
             StateMachineName: !GetAtt ResponderChain.Name
+        # Signs the browser's upload; it can only ever land in incoming/, where the blur function picks it up.
+        - !If
+          - HasPhotos
+          - Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${PhotosBucket.Arn}/incoming/*"
+          - !Ref AWS::NoValue
       Events:
         PostReport:
           Type: HttpApi
           Properties:
             ApiId: !Ref IntakeApi
             Path: /reports
+            Method: POST
+        PostPhoto:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref IntakeApi
+            Path: /photos
             Method: POST
         # Hotspots say where vulnerable people sleep, so only operators can list them.
         GetHotspots:
@@ -258,9 +292,20 @@ Resources:
       Environment:
         Variables:
           VOLUNTEERS_TABLE: !Ref VolunteersTable
+          VOLUNTEER_OFFERS_TOPIC: !If [HasEmailOffers, !Ref VolunteerOffersTopic, ""]
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref VolunteersTable
+        - !If
+          - HasEmailOffers
+          - Statement:
+              - Effect: Allow
+                Action: sns:Subscribe
+                Resource: !Ref VolunteerOffersTopic
+              - Effect: Allow
+                Action: [sns:Unsubscribe, sns:GetSubscriptionAttributes]
+                Resource: [!Ref VolunteerOffersTopic, !Sub "${VolunteerOffersTopic}:*"]
+          - !Ref AWS::NoValue
       Events:
         PutMyProfile:
           Type: HttpApi
@@ -286,8 +331,6 @@ Resources:
             Method: DELETE
             Auth:
               Authorizer: UserJwt
-        # Only operators may vouch for a volunteer on a partner
-        # organisation's behalf; until then the chain never offers them a case.
         ListVolunteers:
           Type: HttpApi
           Properties:
@@ -296,22 +339,29 @@ Resources:
             Method: GET
             Auth:
               Authorizer: UserJwt
-        ApproveVolunteer:
+        BlockVolunteer:
           Type: HttpApi
           Properties:
             ApiId: !Ref IntakeApi
-            Path: /volunteers/{volunteer_id}/approval
+            Path: /volunteers/{volunteer_id}/block
             Method: POST
             Auth:
               Authorizer: UserJwt
-        RevokeVolunteer:
+        UnblockVolunteer:
           Type: HttpApi
           Properties:
             ApiId: !Ref IntakeApi
-            Path: /volunteers/{volunteer_id}/approval
+            Path: /volunteers/{volunteer_id}/block
             Method: DELETE
             Auth:
               Authorizer: UserJwt
+
+  VolunteerOffersTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasEmailOffers
+    Properties:
+      DisplayName: Sangram
+      KmsMasterKeyId: alias/aws/sns
 
   ResponderChain:
     Type: AWS::Serverless::StateMachine
@@ -336,6 +386,8 @@ Resources:
           REPORTS_TABLE: !Ref ReportsTable
           SHELTERS_TABLE: !Ref SheltersTable
           VOLUNTEERS_TABLE: !Ref VolunteersTable
+          VOLUNTEER_OFFERS_TOPIC: !If [HasEmailOffers, !Ref VolunteerOffersTopic, ""]
+          WEB_URL: !Ref WebUrl
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ReportsTable
@@ -343,16 +395,29 @@ Resources:
             TableName: !Ref SheltersTable
         - DynamoDBReadPolicy:
             TableName: !Ref VolunteersTable
+        - !If
+          - HasEmailOffers
+          - Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref VolunteerOffersTopic
+              - Effect: Allow
+                Action: sns:GetSubscriptionAttributes
+                Resource: [!Ref VolunteerOffersTopic, !Sub "${VolunteerOffersTopic}:*"]
+          - !Ref AWS::NoValue
         - Statement:
             - Effect: Allow
               Action: states:SendTaskSuccess
               Resource: "*"
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt VolunteersTable.Arn
 
   OperatorsGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
       GroupName: operators
-      Description: Control-room operators who see hotspots, cases and the outbox and approve volunteers
+      Description: Control-room operators who see hotspots, cases and the outbox and can block volunteers
       UserPoolId: !Ref VolunteerUserPool
 
   CasesFunction:
@@ -364,6 +429,8 @@ Resources:
         Variables:
           REPORTS_TABLE: !Ref ReportsTable
           SHELTERS_TABLE: !Ref SheltersTable
+          VOLUNTEERS_TABLE: !Ref VolunteersTable
+          PHOTOS_BUCKET: !If [HasPhotos, !Ref PhotosBucket, ""]
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ReportsTable
@@ -373,6 +440,17 @@ Resources:
             - Effect: Allow
               Action: states:SendTaskSuccess
               Resource: "*"
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt VolunteersTable.Arn
+        # Only ever blurred copies: originals in incoming/ are unreadable to anything but the blur function.
+        - !If
+          - HasPhotos
+          - Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${PhotosBucket.Arn}/blurred/*"
+          - !Ref AWS::NoValue
       Events:
         # The status page shows no names, phones or location, so the case id is enough.
         CaseStatus:
@@ -417,6 +495,88 @@ Resources:
             Method: GET
             Auth:
               Authorizer: UserJwt
+
+  # Named rather than generated: BlurFunction's policy must name the bucket
+  # without referencing it, because the bucket's notification references the function.
+  PhotosBucket:
+    Type: AWS::S3::Bucket
+    Condition: HasPhotos
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-photos-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteAfterADay
+            Status: Enabled
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [POST]
+            AllowedOrigins: ["*"]
+            AllowedHeaders: ["*"]
+            MaxAge: 3000
+
+  PhotosBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: HasPhotos
+    Properties:
+      Bucket: !Ref PhotosBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt PhotosBucket.Arn, !Sub "${PhotosBucket.Arn}/*"]
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  BlurFunction:
+    Type: AWS::Serverless::Function
+    Condition: HasPhotos
+    Properties:
+      CodeUri: src/blur/
+      Handler: app.handler
+      Timeout: 30
+      MemorySize: 1024
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: rekognition:DetectFaces
+              Resource: "*"
+            - Effect: Allow
+              Action: [s3:GetObject, s3:DeleteObject]
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-photos-${AWS::AccountId}-${AWS::Region}/incoming/*"
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-photos-${AWS::AccountId}-${AWS::Region}/blurred/*"
+      Events:
+        Uploaded:
+          Type: S3
+          Properties:
+            Bucket: !Ref PhotosBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: incoming/
+                  - Name: suffix
+                    Value: .jpg
 
   MapApiKey:
     Type: AWS::Location::APIKey
@@ -463,3 +623,9 @@ Outputs:
     Value: !Ref VolunteerUserPoolClient
   MapApiKeyName:
     Value: !Ref MapApiKey
+  PhotosBucketName:
+    Condition: HasPhotos
+    Value: !Ref PhotosBucket
+  VolunteerOffersTopicArn:
+    Condition: HasEmailOffers
+    Value: !Ref VolunteerOffersTopic

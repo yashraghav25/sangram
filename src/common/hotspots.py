@@ -28,6 +28,7 @@ class Report:
     people: int = 1
     flags: frozenset[str] = frozenset()
     landmark: str = ""
+    photo_id: str | None = None
 
 
 @dataclass(frozen=True)

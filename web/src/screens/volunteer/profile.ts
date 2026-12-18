@@ -26,6 +26,7 @@ export type Draft = {
   end: string;
   can_offer: Offer[];
   languages: Language[];
+  email_alerts: boolean;
 };
 
 export type DraftField = "name" | "org_type" | "org" | "area" | "hours";
@@ -42,6 +43,7 @@ export function emptyDraft(): Draft {
     end: "05:00",
     can_offer: [],
     languages: [],
+    email_alerts: false,
   };
 }
 
@@ -56,6 +58,7 @@ export function draftOf(p: VolunteerProfile): Draft {
     end: p.hours.end,
     can_offer: p.can_offer ?? [],
     languages: p.languages ?? [],
+    email_alerts: p.email_alerts !== "off",
   };
 }
 
@@ -99,6 +102,7 @@ export function validate(d: Draft): { errors: DraftErrors; input: VolunteerProfi
     hours: { start: d.start, end: d.end },
     can_offer: OFFERS.filter((o) => d.can_offer.includes(o)),
     languages: LANGUAGES.filter((l) => d.languages.includes(l)),
+    email_alerts: d.email_alerts,
   };
   if (org) input.org = org;
   return { errors, input };

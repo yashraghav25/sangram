@@ -9,70 +9,90 @@ export function sentences(...parts: Text[]): Text {
 
 const { emergency, helpline } = config.city;
 
+export const page = {
+  brand: { hi: "संग्राम", en: "Sangram" },
+  report: { hi: "ठंड में बाहर किसी की ख़बर दें", en: "Report someone out in the cold" },
+  sent: { hi: "रिपोर्ट भेजी गई", en: "Report sent" },
+  volunteer: { hi: "वॉलंटियर बनें", en: "Volunteer" },
+} satisfies Record<string, Text>;
+
 export const ask = {
   title: { hi: "कोई ठंड में बाहर है?", en: "Someone out in the cold?" },
   why: {
-    hi: "आपकी जगह सिर्फ़ एक बार ली जाती है, ताकि सबसे पास का रैन बसेरा और मदद करने वाले लोग मिल सकें।",
-    en: "Your location is used once, to find the nearest shelter and the people who can help.",
+    hi: "आपकी जगह सिर्फ़ एक बार ली जाती है, ताकि सबसे पास का रैन बसेरा और मदद करने वाले मिल सकें।",
+    en: "Your location is used once, to find the nearest shelter and people who can help.",
   },
 } satisfies Record<string, Text>;
 
 export const where = {
+  label: { hi: "जगह", en: "Location" },
   locating: { hi: "आपकी जगह ढूँढ रहे हैं", en: "Finding where you are" },
   found: (m: number): Text => ({
     hi: `आपकी जगह मिल गई, लगभग ${m} मीटर तक सही।`,
     en: `Location found, accurate to about ${m} m.`,
   }),
   rough: (m: number): Text => ({
-    hi: `जगह मोटे तौर पर मिली, लगभग ${m} मीटर तक। नीचे नक्शे पर ठीक वह जगह छुएँ जहाँ वे हैं।`,
-    en: `Location is rough, to about ${m} m. Tap the exact spot where they are on the map below.`,
+    hi: `जगह मोटे तौर पर मिली, लगभग ${m} मीटर तक। नक्शे पर ठीक वह जगह छुएँ जहाँ वे हैं।`,
+    en: `Location is rough, to about ${m} m. Tap the exact spot where they are on the map.`,
   }),
-  adjust: {
-    hi: "अगर वे कहीं और हैं, तो नीचे नक्शे पर उनकी जगह छुएँ।",
-    en: "If they are somewhere else, tap their spot on the map below.",
-  },
+  adjustHint: { hi: "नक्शे पर वह जगह छुएँ जहाँ वे हैं।", en: "Tap the spot where they are on the map." },
+  adjust: { hi: "जगह बदलें", en: "Move spot" },
+  hideMap: { hi: "नक्शा बंद करें", en: "Hide map" },
   picked: { hi: "नक्शे पर जगह चुन ली गई।", en: "Spot picked on the map." },
-  pickedHint: { hi: "बदलने के लिए नक्शे पर फिर से छुएँ।", en: "Tap the map again to move it." },
+  pickedHint: { hi: "बदलने के लिए फिर से छुएँ।", en: "Tap again to move it." },
   pinCentre: { hi: "बीच के निशान पर जगह लगाएँ", en: "Put the spot at the centre mark" },
   denied: {
-    hi: "लोकेशन बंद है। इसे चालू करें, या कोई पहचान की जगह लिखें।",
-    en: "Location is off. Turn it on, or type a landmark.",
+    hi: "लोकेशन बंद है। नक्शे पर उनकी जगह छुएँ, या लोकेशन चालू करके फिर कोशिश करें।",
+    en: "Location is off. Tap their spot on the map, or turn it on and try again.",
   },
   unavailable: {
-    hi: "आपकी जगह नहीं मिल पाई। फिर से कोशिश करें, या कोई पहचान की जगह लिखें।",
-    en: "Could not find your location. Try again, or type a landmark.",
+    hi: "आपकी जगह नहीं मिल पाई। नक्शे पर उनकी जगह छुएँ, या फिर कोशिश करें।",
+    en: "Could not find your location. Tap their spot on the map, or try again.",
   },
   unsupported: {
-    hi: "यह फ़ोन अपनी जगह नहीं बता सकता। कोई पहचान की जगह लिखें।",
-    en: "This phone cannot share its location. Type a landmark.",
-  },
-  needsPoint: {
-    hi: "रिपोर्ट के लिए नक्शे पर एक जगह चाहिए, ताकि मदद सही जगह पहुँचे। नीचे नक्शे पर वह जगह छुएँ जहाँ वे हैं।",
-    en: "A report needs a point on the map so help reaches the right place. Tap the spot where they are on the map below.",
+    hi: "यह फ़ोन अपनी जगह नहीं बता सकता। नक्शे पर उनकी जगह छुएँ।",
+    en: "This phone cannot share its location. Tap their spot on the map.",
   },
   pickFirst: {
     hi: "पहले नक्शे पर वह जगह छुएँ जहाँ वे हैं।",
     en: "First tap the spot where they are on the map.",
   },
-  retry: { hi: "फिर से जगह ढूँढें", en: "Try location again" },
-  mapLabel: "नक्शा: जहाँ वे हैं, वहाँ छुएँ / Map: tap where they are",
+  retry: { hi: "फिर कोशिश करें", en: "Try again" },
+  mapLabel: { hi: "नक्शा: जहाँ वे हैं, वहाँ छुएँ", en: "Map: tap where they are" },
 } as const;
 
 export const who = {
   people: { hi: "कितने लोग हैं?", en: "How many people?" },
   person: { hi: "व्यक्ति", en: "person" },
   persons: { hi: "लोग", en: "people" },
-  fewer: "एक कम / One fewer",
-  more: "एक और / One more",
+  fewer: { hi: "एक कम", en: "One fewer" },
+  more: { hi: "एक और", en: "One more" },
   notice: { hi: "आपने क्या देखा?", en: "What did you notice?" },
-  noticeHint: { hi: "जो सही हो, चुनें", en: "Choose any that apply" },
   landmark: { hi: "पास की कोई पहचान (ज़रूरी नहीं)", en: "A landmark nearby (optional)" },
-  landmarkPlaceholder: "Near Hanuman Mandir gate",
+  landmarkPlaceholder: { hi: "जैसे हनुमान मंदिर गेट के पास", en: "Near Hanuman Mandir gate" },
   dangerNow: {
-    hi: `अगर वे जवाब नहीं दे रहे या घायल हैं, तो अभी ${emergency} पर फ़ोन करें। यह रिपोर्ट उसके बाद भेज सकते हैं।`,
-    en: `If they are not responding or are hurt, call ${emergency} now. You can send this after.`,
+    hi: `पहले ${emergency} पर फ़ोन करें, फिर यह भेजें।`,
+    en: `Call ${emergency} first, then send this.`,
   },
 } as const;
+
+export const photo = {
+  add: { hi: "जगह की फ़ोटो लें", en: "Add a photo of the spot" },
+  privacy: {
+    hi: "चेहरे अपने-आप धुंधले होते हैं। सिर्फ़ केस लेने वाला देखेगा, 24 घंटे में मिट जाएगी।",
+    en: "Faces are blurred automatically. Only the responder who takes the case sees it. Deleted after 24 hours.",
+  },
+  preparing: { hi: "फ़ोटो तैयार कर रहे हैं", en: "Getting the photo ready" },
+  added: { hi: "फ़ोटो जुड़ गई", en: "Photo added" },
+  remove: { hi: "फ़ोटो हटाएँ", en: "Remove photo" },
+  thumb: { hi: "जगह की फ़ोटो", en: "Photo of the spot" },
+  unreadable: {
+    hi: "यह फ़ोटो नहीं खुली। दूसरी लें, या बिना फ़ोटो भेजें।",
+    en: "This photo could not be opened. Take another, or send without one.",
+  },
+} as const;
+
+export const DANGER: Flag[] = ["injured", "unresponsive"];
 
 export const flagText: Record<Flag, Text> = {
   no_blanket: { hi: "कंबल नहीं है", en: "No blanket" },
@@ -86,16 +106,13 @@ export const flagText: Record<Flag, Text> = {
 export const send = {
   action: { hi: "उनकी जगह भेजें", en: "Send their location" },
   sending: { hi: "उनकी जगह भेज रहे हैं", en: "Sending their location" },
+  sendingPhoto: { hi: "फ़ोटो भेज रहे हैं", en: "Sending the photo" },
   queued: { hi: "जगह मिलते ही भेज देंगे", en: "Sends as soon as your location is found" },
   failed: {
     hi: "भेजा नहीं जा सका। इंटरनेट देखें और फिर से भेजें। आपकी भरी हुई जानकारी यहीं है।",
     en: "Could not send. Check your connection and send again. What you entered is still here.",
   },
   rejected: { hi: "यह रिपोर्ट नहीं ली गई।", en: "The report was not accepted." },
-  volunteer: {
-    hi: "ठंडी रातों में मदद करना चाहते हैं? वॉलंटियर बनें",
-    en: "Want to help on cold nights? Sign up as a volunteer",
-  },
 } as const;
 
 export const call = {
@@ -104,6 +121,8 @@ export const call = {
   caretaker: { hi: "केयरटेकर को फ़ोन करें", en: "Call the caretaker" },
   directions: { hi: "रास्ता देखें", en: "Directions" },
   helpline: { hi: `${helpline.phone} पर फ़ोन करें`, en: `Call ${helpline.phone}` },
+  short: { hi: "फ़ोन", en: "Call" },
+  shelter: (name: string): Text => ({ hi: `${name} को फ़ोन करें`, en: `Call ${name}` }),
 } as const;
 
 export const result = {
@@ -115,7 +134,11 @@ export const result = {
     en: "No phone number is listed for this shelter.",
   },
   others: { hi: "पास के और रैन बसेरे", en: "Other shelters nearby" },
-  bedsShort: { hi: "ख़ाली बिस्तर", en: "free beds" },
+  freeBeds: (night: Text): Text => ({ hi: `बिस्तर ${night.hi} ख़ाली थे`, en: `free beds ${night.en}` }),
+  otherMeta: (d: Text, beds: number): Text => ({
+    hi: `${d.hi} दूर, ${beds} ख़ाली बिस्तर`,
+    en: `${d.en} away, ${beds} free beds`,
+  }),
   noShelter: {
     hi: "पास में कल रात ख़ाली बिस्तर वाला कोई सही रैन बसेरा नहीं मिला।",
     en: "No suitable shelter nearby had free beds last night.",
@@ -125,6 +148,15 @@ export const result = {
     en: `Call the ${helpline.name} on ${helpline.phone} with this location.`,
   },
   whatToDo: { hi: "अब क्या करें", en: "What to do now" },
+  more: { hi: "अब क्या करें, और पास के रैन बसेरे", en: "What to do now, and other shelters" },
+  photoSent: {
+    hi: "फ़ोटो भी गई। किसी के देखने से पहले चेहरे धुंधले होंगे।",
+    en: "The photo went too. Faces are blurred before anyone sees it.",
+  },
+  photoFailed: {
+    hi: "फ़ोटो नहीं जा सकी, इसलिए उनकी जगह बिना फ़ोटो भेजी गई।",
+    en: "The photo did not go through, so their location was sent without it.",
+  },
 } as const;
 
 export const nearestLabel: Record<ShelterKind, Text> = {

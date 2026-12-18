@@ -1,11 +1,11 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import type { Language, Offer, VolunteerProfile, VolunteerProfileInput } from "../../api/types";
 import { config } from "../../config";
 import { SodiumMap } from "../../map/SodiumMap";
-import { Bi, Button, Chip } from "../../ui";
+import { Bi, Button, Chip, useLang } from "../../ui";
 import { Action, ApiProblemNote, Field, Problem, Status, Title } from "./bits";
 import { NightStrip } from "./NightStrip";
-import { apiProblem, LANGUAGE_TEXT, OFFER_TEXT, ORG_TYPE_TEXT, t } from "./copy";
+import { type ApiProblem, apiProblem, LANGUAGE_TEXT, OFFER_TEXT, ORG_TYPE_TEXT, t } from "./copy";
 import { focusFirstError, useTask } from "./hooks";
 import {
   afterStart,
@@ -32,8 +32,13 @@ import {
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
+// A 400 carries only the backend's English message, so the email case is recognised by the field it names.
+const aboutEmail = (p: ApiProblem | null): ApiProblem | null =>
+  p?.serverMessage && /e-?mail/i.test(p.serverMessage) ? { ...p, text: t.form.emailRejected } : p;
+
 export function ProfileForm({
   existing,
+  account,
   notice,
   save,
   onSaved,
@@ -41,6 +46,7 @@ export function ProfileForm({
   onSignIn,
 }: {
   existing: VolunteerProfile | null;
+  account: string | null;
   notice?: Text;
   save: (p: VolunteerProfileInput) => Promise<VolunteerProfile>;
   onSaved: (p: VolunteerProfile) => void;
@@ -174,17 +180,27 @@ export function ProfileForm({
               pressed={draft.languages.includes(l)}
               onToggle={() => set({ languages: toggle(draft.languages, l) })}
             >
-              <span lang={l} dir={LANGUAGE_TEXT[l].dir}>
-                {LANGUAGE_TEXT[l].name}
-              </span>
+              <Bi text={LANGUAGE_TEXT[l]} />
             </Chip>
           ))}
         </div>
       </fieldset>
 
+      {config.features.emailAlerts && (
+        <EmailSwitch
+          on={draft.email_alerts}
+          onChange={(email_alerts) => set({ email_alerts })}
+          hint={
+            existing?.email_alerts === "on" && draft.email_alerts
+              ? t.form.emailAlreadyOn(account)
+              : t.form.emailFirst(account)
+          }
+        />
+      )}
+
       <div className="vol-actions">
         {checked && !input && <Problem text={t.form.fixBelow} />}
-        <ApiProblemNote problem={task.problem} onSignIn={onSignIn} />
+        <ApiProblemNote problem={aboutEmail(task.problem)} onSignIn={onSignIn} />
         <Action
           variant="primary"
           type="submit"
@@ -224,6 +240,7 @@ function AreaPicker({
   const [place, setPlace] = useState("");
   const [locating, setLocating] = useState(false);
   const [pickError, setPickError] = useState<Text | null>(null);
+  const { lang } = useLang();
 
   function pick(p: Point, jump: boolean) {
     if (!insideCity(p)) {
@@ -269,7 +286,7 @@ function AreaPicker({
       </p>
       <SodiumMap
         className="vol-map"
-        label={`${t.form.mapLabel.hi}. ${t.form.mapLabel.en}`}
+        label={t.form.mapLabel[lang]}
         center={view.center}
         zoom={view.zoom}
         area={area ? { ...area, radius_m: radius } : undefined}
@@ -301,9 +318,11 @@ function AreaPicker({
                 if (p) pick({ lat: p.lat, lon: p.lon }, true);
               }}
             >
-              <option value="">{`${t.form.placeNone.hi} (${t.form.placeNone.en})`}</option>
+              <option value="">{t.form.placeNone[lang]}</option>
               {PLACES.map((p) => (
-                <option key={p.id} value={p.id}>{`${p.name.hi} (${p.name.en})`}</option>
+                <option key={p.id} value={p.id}>
+                  {p.name[lang]}
+                </option>
               ))}
             </select>
           </div>
@@ -319,7 +338,7 @@ function AreaPicker({
               max={MAX_RADIUS_M}
               step={100}
               value={radius}
-              aria-valuetext={`${radiusWords(radius).hi}. ${radiusWords(radius).en}`}
+              aria-valuetext={radiusWords(radius)[lang]}
               onChange={(e) => onRadius(Number(e.target.value))}
               onPointerUp={fit}
               onKeyUp={fit}
@@ -343,10 +362,8 @@ function HoursPicker({
   error: Text | null;
   onChange: (start: string, end: string) => void;
 }) {
-  const label = (hhmm: string) => {
-    const w = timeWords(hhmm);
-    return `${w.hi} (${w.en})`;
-  };
+  const { lang } = useLang();
+  const label = (hhmm: string) => timeWords(hhmm)[lang];
   return (
     <fieldset className="vol-fieldset">
       <legend className="vol-label">
@@ -400,5 +417,29 @@ function HoursPicker({
         </p>
       )}
     </fieldset>
+  );
+}
+
+function EmailSwitch({ on, onChange, hint }: { on: boolean; onChange: (on: boolean) => void; hint: Text }) {
+  const id = useId();
+  return (
+    <div className="vol-fieldset">
+      <label className="vol-switch">
+        <span className="vol-label">
+          <Bi text={t.form.email} />
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span className="vol-switch-track" aria-hidden="true" />
+      </label>
+      <p id={`${id}-hint`} className="vol-hint">
+        <Bi text={hint} />
+      </p>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { api } from "../../api/client";
 import type { CaseStatusView, ReportRequest, ReportResponse } from "../../api/types";
+import { uploadPhoto } from "./photo";
 
 export type Fix = { lat: number; lon: number; accuracy: number };
 export type LocateFailure = "denied" | "unavailable" | "unsupported";
@@ -7,6 +8,8 @@ export type LocateFailure = "denied" | "unavailable" | "unsupported";
 export type Source = {
   locate: () => Promise<Fix>;
   report: (r: ReportRequest) => Promise<ReportResponse>;
+  /** Uploads a prepared JPEG and resolves to its photo_id. */
+  photo: (blob: Blob, signal: AbortSignal) => Promise<string>;
   caseStatus: (caseId: string) => Promise<CaseStatusView>;
   pollMs: number;
 };
@@ -22,7 +25,7 @@ function locate(): Promise<Fix> {
   });
 }
 
-const live: Source = { locate, report: api.report, caseStatus: api.caseStatus, pollMs: 20_000 };
+const live: Source = { locate, report: api.report, photo: uploadPhoto, caseStatus: api.caseStatus, pollMs: 20_000 };
 
 function devSource(): Source {
   const params = new URLSearchParams(window.location.search);
@@ -32,6 +35,7 @@ function devSource(): Source {
   return {
     locate: () => fixtures.then((s) => s.locate()),
     report: (r) => fixtures.then((s) => s.report(r)),
+    photo: (blob, signal) => fixtures.then((s) => s.photo(blob, signal)),
     caseStatus: (id) => fixtures.then((s) => s.caseStatus(id)),
     pollMs: 4_000,
   };

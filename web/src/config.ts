@@ -10,6 +10,12 @@ export const config = {
   mapKey: (import.meta.env.VITE_MAP_API_KEY as string | undefined) ?? "",
   userPoolId: env("VITE_USER_POOL_ID"),
   userPoolClientId: env("VITE_USER_POOL_CLIENT_ID"),
+  // The camera and email offers need resources an account policy can block
+  // (a new Lambda, an SNS topic), so each deployment says whether it has them.
+  features: {
+    photos: import.meta.env.VITE_FEATURE_PHOTOS === "on",
+    emailAlerts: import.meta.env.VITE_FEATURE_EMAIL_ALERTS === "on",
+  },
   city: {
     name: { hi: "दिल्ली", en: "Delhi" },
     centre: { lat: 28.6139, lon: 77.209 },
