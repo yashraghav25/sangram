@@ -5,7 +5,7 @@
 [![AWS SAM](https://img.shields.io/badge/AWS%20SAM-infrastructure%20as%20code-F2A541?style=flat-square&logo=amazonaws&logoColor=white)](template.yaml)
 [![Step Functions](https://img.shields.io/badge/AWS%20Step%20Functions-responder%20chain-F2A541?style=flat-square&logo=amazonaws&logoColor=white)](statemachine/responder_chain.asl.json)
 [![Amazon Location](https://img.shields.io/badge/Amazon%20Location-dark%20map%20%2B%20geocoding-F2A541?style=flat-square&logo=amazonaws&logoColor=white)](scripts/geocode_shelters.py)
-[![Amplify](https://img.shields.io/badge/Amplify%20Gen%203-hosting-F2A541?style=flat-square&logo=awsamplify&logoColor=white)](web/amplify.jsonc)
+[![Amplify](https://img.shields.io/badge/AWS%20Amplify-hosting-F2A541?style=flat-square&logo=awsamplify&logoColor=white)](web/README.md#deploy)
 [![Tests](https://img.shields.io/badge/tests-216%20passing-7FB89A?style=flat-square)](tests)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8FA3B0?style=flat-square)](LICENSE)
 [![Languages](https://img.shields.io/badge/Hindi%20%7C%20English-one%20tap%20toggle-8FA3B0?style=flat-square)](web/DESIGN.md)
@@ -16,8 +16,8 @@
 
 | | |
 |---|---|
-| **Live site** | [preview-wj5n--sangram.amplify.app](https://preview-wj5n--sangram.amplify.app) (real DUSIB data, real backend) |
-| **Operator console** | [/console](https://preview-wj5n--sangram.amplify.app/console) (Cognito sign-in, operators group only) |
+| **Live site** | [main.d2kt9c7za44uyj.amplifyapp.com](https://main.d2kt9c7za44uyj.amplifyapp.com) (real DUSIB data, real backend, Mumbai region) |
+| **Operator console** | [/console](https://main.d2kt9c7za44uyj.amplifyapp.com/console) (Cognito sign-in, operators group only) |
 | **Design** | [web/DESIGN.md](web/DESIGN.md), the "Sodium light" design contract |
 | **Built for** | WeMakeDevs × AWS **Winter Hacks** (17–20 Dec 2026), Bharat Builds Tour event 03 |
 
@@ -46,7 +46,7 @@ The beds, the vans and the helpline exist. What is missing is the **coordination
 
 | Who | Screen | What they get |
 |---|---|---|
-| **Passer-by** | [`/`](https://preview-wj5n--sangram.amplify.app) | Hindi or English with one tap, everything on one screen. Two taps to report: where (GPS, or pick on the map), how many people, what they noticed. Back in seconds: **call 112 first** if someone isn't responding, else the nearest shelter of the right kind with last night's free beds, the caretaker's number, and fixed steps. An optional photo of the spot, faces blurred before anyone sees it. A live line shows who is being asked. |
+| **Passer-by** | [`/`](https://main.d2kt9c7za44uyj.amplifyapp.com) | Hindi or English with one tap, everything on one screen. Two taps to report: where (GPS, or pick on the map), how many people, what they noticed. Back in seconds: **call 112 first** if someone isn't responding, else the nearest shelter of the right kind with last night's free beds, the caretaker's number, and fixed steps. An optional photo of the spot, faces blurred before anyone sees it. A live line shows who is being asked. |
 | **Caretaker, volunteer or rescue team** | `/case/:id` | A one-time link. See the spot on the map, tap **"हम जा रहे हैं / I'll go"** (exactly one responder can take it), get a checklist, report how it ended. |
 | **Control room operator** | `/console` | The city at a glance: reports glow like streetlamps and fog over as they go cold. Open cases, the outbox with each message's real delivery status, and volunteers with a block switch. |
 | **NGO, gurudwara, student group** | `/volunteer` | Sign up with a verified phone, draw the area and hours you can cover, and you're active straight away. **Reports about a woman or children are never offered to volunteers**, and operators can block anyone with a recorded reason. |
@@ -77,7 +77,7 @@ The beds, the vans and the helpline exist. What is missing is the **coordination
 </tr>
 </table>
 
-<sub>Screenshots use the app's built-in demo data (dev mode, `?demo`); names and phone numbers in them are fictional. The live site runs on real DUSIB data. The photo button and email alerts are built but switched off on the live deployment (see [What is built](#what-is-built-and-what-is-not)).</sub>
+<sub>Screenshots use the app's built-in demo data (dev mode, `?demo`); names and phone numbers in them are fictional. The live site runs on real DUSIB data.</sub>
 
 ## One report, start to finish
 
@@ -166,7 +166,7 @@ flowchart TB
         OP["Control-room operator"]
     end
 
-    subgraph g_web["Web · AWS Amplify Gen 3"]
+    subgraph g_web["Web · AWS Amplify Hosting"]
         WEB["React app<br/>Hindi-first, Sodium light"]
         MAP["Amazon Location<br/>dark map tiles"]
     end
@@ -238,7 +238,7 @@ Everything is defined in one SAM template ([template.yaml](template.yaml)), depl
 | **Amazon Rekognition** | `DetectFaces` on every uploaded photo, so each face is blurred before any responder sees it | [src/blur/app.py](src/blur/app.py) |
 | **Amazon Cognito** | Volunteer sign-up with SMS-verified phone; `operators` group gates the console; JWT authorizer on the API | [src/common/auth.py](src/common/auth.py) |
 | **Amazon Location Service** | Dark "Monochrome" map tiles via a referer-restricted API key; Places geocoding of all 382 shelters (`IntendedUse: Storage`) | [web/src/map/SodiumMap.tsx](web/src/map/SodiumMap.tsx), [scripts/geocode_shelters.py](scripts/geocode_shelters.py) |
-| **AWS Amplify Hosting** (Gen 3) | Hosts the web app with an SPA fallback | [web/amplify.jsonc](web/amplify.jsonc) |
+| **AWS Amplify Hosting** | Hosts the web app with a single-page-app rewrite | [web/README.md](web/README.md#deploy) |
 | **Amazon SNS** | Sends Cognito's SMS verification codes; emails case offers to volunteers who opt in, one topic with a filter policy per volunteer | [template.yaml](template.yaml) `VolunteerSmsRole`, [src/common/email_alerts.py](src/common/email_alerts.py) |
 | **AWS IAM** | Least-privilege role per function; the SMS role is locked to this stack | [template.yaml](template.yaml) |
 | **Amazon CloudWatch Logs** | Every Lambda's logs; how the live end-to-end bug below was found | — |
@@ -259,7 +259,7 @@ Everything is defined in one SAM template ([template.yaml](template.yaml)), depl
 
 **On the live site** (real data; reports reach the real outbox, which nobody is messaged from automatically):
 
-1. Open [the live site](https://preview-wj5n--sangram.amplify.app) on your phone and allow location, or tap the spot on the map.
+1. Open [the live site](https://main.d2kt9c7za44uyj.amplifyapp.com) on your phone and allow location, or tap the spot on the map.
 2. Choose how many people and what you noticed. Try **Not responding** and watch 112 move to the top.
 3. Tap **उनकी जगह भेजें / Send their location**. You get the nearest suitable shelter with last night's free beds and the live status of the case.
 
@@ -289,12 +289,12 @@ Demo mode exists only in `npm run dev`; it is compiled out of production builds.
 | Report intake, hotspots, bilingual instructions, nearest shelters | **Live** |
 | Responder chain on Step Functions, claim codes, outcomes, recheck | **Live**, verified end to end on the deployed site |
 | Operator console, volunteer registry with operator blocking | **Live** |
-| Photos of the spot, faces blurred by Rekognition before any responder sees them | **Built and tested**; switched off on the hackathon account, whose organisation policy forbids creating new Lambda functions (`Photos=disabled`; `POST /photos` answers 503) |
-| Web app on Amplify | **Live** (preview environment) |
-| Offers by email to volunteers who opt in (SNS) | **Built and tested**; switched off on the hackathon account, whose organisation policy forbids creating SNS topics (`EmailOffers=disabled`) |
+| Photos of the spot, faces blurred by Rekognition before any responder sees them | **Live**, verified end to end: upload, blur, original deleted, link only for the responder who claims |
+| Web app on Amplify Hosting | **Live** |
+| Offers by email to volunteers who opt in (SNS) | **Deployed**; volunteers can't switch it on yet, because sign-up verifies the phone number but not the email address, and offers only go to a verified address |
 | Offers by SMS or WhatsApp, or to public contact lists | **Not built on purpose**: outbox only until those people agree to receive them |
 | Gap letter for cities without a shelter feed ([Lucknow config](src/cities/lucknow.json)) | **Built and tested**; the deployed stack serves Delhi only |
-| Voice reports and Bedrock-written summaries | **Not built**: Bedrock was not enabled on this account during the hackathon |
+| Voice reports and model-written summaries | **Not built**: every message is a fixed, reviewed template, by design |
 
 ## Known limits
 
@@ -304,7 +304,7 @@ Demo mode exists only in `npm run dev`; it is compiled out of production builds.
 - **Rescue teams are transcribed from a scanned PDF.** 13 teams; clusters 1, 2 and 8 list none. Two fields are marked uncertain in [the CSV](scripts/data/delhi_rescue_teams_2026-27.csv).
 - **SMS sign-up needs production SMS.** New AWS accounts can only text pre-verified numbers, and Indian carriers may need DLT registration.
 - **Two first reports at the same instant** can create two hotspots for one spot.
-- **Region.** The backend runs in ap-southeast-2 (Sydney), where this AWS account was set up. A production deployment for Delhi belongs in ap-south-1 (Mumbai).
+- **Region.** Everything runs in ap-south-1 (Mumbai), so reports, locations and photos stay in India. Amazon Location's map tiles and geocoding are served from the same region.
 - **A bug the live test found.** Every new case failed to save once rescue teams joined the ladder (DynamoDB rejects Python floats). Unit tests use an in-memory store and missed it; an end-to-end run on the deployed site caught it, and it is fixed in [`aec60e9`](https://github.com/yashraghav25/sangram/commit/aec60e9).
 
 ## Privacy
@@ -318,18 +318,18 @@ Demo mode exists only in `npm run dev`; it is compiled out of production builds.
 ## Run it
 
 ```bash
-uvx --with tzdata --with pillow pytest  # 215 backend tests
+uvx --with tzdata --with pillow pytest  # 216 backend tests
 sam build && sam deploy --guided  # deploy the backend
-python scripts/web_env.py         # write web/.env.local from the stack outputs
+python scripts/web_env.py --region ap-south-1   # write web/.env.local from the stack outputs
 cd web && npm ci && npm run build # build the web app
-aws amplifygen3 deploy --prebuilt # deploy it to Amplify
+# then upload web/dist to Amplify Hosting: see web/README.md
 ```
 
 | Command | What |
 |---|---|
 | `uvx --with tzdata --with pillow pytest` | Backend tests: parser, hotspots, ladder, chain, claims, auth, volunteers, email offers, photo blurring, gap letter |
 | `sam validate --lint` | Check the template |
-| `uvx --with boto3 python scripts/geocode_shelters.py --region ap-southeast-2` | Re-geocode shelters (skips ones already done) |
+| `uvx --with boto3 python scripts/geocode_shelters.py --region ap-south-1` | Re-geocode shelters (skips ones already done) |
 | `uvx python scripts/build_rescue_teams.py` | Rebuild rescue teams from the transcribed CSV |
 | `node web/scripts/screenshots.mjs` | Regenerate these README screenshots from the dev server |
 | `aws cognito-idp admin-add-user-to-group … --group-name operators` | Make someone an operator |

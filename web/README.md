@@ -76,22 +76,24 @@ All words on screen live in each screen's `copy.ts` as `{ hi, en }` pairs, writt
 
 ## Deploy
 
-The app is hosted on Amplify Gen 3; [amplify.jsonc](amplify.jsonc) holds the build settings and the single-page-app fallback.
+The live app is on AWS Amplify Hosting in ap-south-1, as a manual (non-git) app with one rewrite so deep links like `/console` load the app:
 
 ```bash
 npm run build
-aws amplifygen3 deploy --prebuilt                  # preview environment
-aws amplifygen3 deploy --prebuilt -e production    # production
+cd dist && zip -r ../site.zip . && cd ..
+aws amplify create-deployment --app-id <app id> --branch-name main     # returns jobId and zipUploadUrl
+curl -X PUT -H "Content-Type: application/zip" --upload-file site.zip "<zipUploadUrl>"
+aws amplify start-deployment --app-id <app id> --branch-name main --job-id <jobId>
 ```
 
-`--prebuilt` uploads `dist/` as built locally, so the `VITE_*` values in `.env.local` are baked into that build.
+The `VITE_*` values from `.env.local` are baked in at build time. [amplify.jsonc](amplify.jsonc) is the equivalent setup for Amplify Gen 3 (`aws amplifygen3 deploy --prebuilt`), for accounts where Gen 3 is available.
 
 ## Settings
 
 | Variable | What |
 |---|---|
 | `VITE_API_URL` | API Gateway URL of the `sangram` stack |
-| `VITE_REGION` | AWS region of the stack (`ap-southeast-2`) |
+| `VITE_REGION` | AWS region of the stack (`ap-south-1`) |
 | `VITE_MAP_API_KEY` | Amazon Location API key; restricted to map tiles and to localhost and Amplify domains |
 | `VITE_USER_POOL_ID` | Cognito user pool for volunteers and operators |
 | `VITE_USER_POOL_CLIENT_ID` | Cognito app client (no secret) |

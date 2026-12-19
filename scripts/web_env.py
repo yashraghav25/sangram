@@ -50,14 +50,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--stack", default="sangram")
     parser.add_argument("--region", default="ap-southeast-2")
+    parser.add_argument("--out", type=Path, default=ENV_FILE, help="env file to write (default web/.env.local)")
     args = parser.parse_args()
+    env_file = args.out.resolve()
 
     outputs = stack_outputs(args.stack, args.region)
     key = aws("location", "describe-key", "--key-name", outputs["MapApiKeyName"], "--region", args.region)["Key"]
     values = env_values(outputs, args.region, key)
-    existing = ENV_FILE.read_text(encoding="utf-8") if ENV_FILE.is_file() else ""
-    ENV_FILE.write_text(merge(existing, values), encoding="utf-8")
-    print(f"wrote {', '.join(values)} to {ENV_FILE.relative_to(ROOT)}")
+    existing = env_file.read_text(encoding="utf-8") if env_file.is_file() else ""
+    env_file.write_text(merge(existing, values), encoding="utf-8")
+    print(f"wrote {', '.join(values)} to {env_file}")
 
 
 if __name__ == "__main__":
