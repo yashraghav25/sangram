@@ -1,0 +1,187 @@
+[
+ {
+  "title": "Cold open",
+  "lines": [
+   {
+    "file": "voice/01-01.mp3",
+    "text": "It's eleven forty at night in Delhi, and it's seven degrees.",
+    "seconds": 3.528
+   },
+   {
+    "file": "voice/01-02.mp3",
+    "text": "Outside Old Delhi station, a man is asleep on the pavement without a blanket.",
+    "seconds": 4.776
+   }
+  ]
+ },
+ {
+  "title": "The gap",
+  "lines": [
+   {
+    "file": "voice/02-01.mp3",
+    "text": "On the night of eighteen December, Delhi's shelters had nearly ten thousand empty beds.",
+    "seconds": 5.28
+   },
+   {
+    "file": "voice/02-02.mp3",
+    "text": "Last winter, one NGO counted four hundred and seventy-four homeless people who died on the street in fifty-six days.",
+    "seconds": 7.752
+   },
+   {
+    "file": "voice/02-03.mp3",
+    "text": "The beds and the rescue vans are already there.",
+    "seconds": 2.856
+   },
+   {
+    "file": "voice/02-04.mp3",
+    "text": "What's missing is a link between the person who walks past and the people who can help.",
+    "seconds": 4.92
+   }
+  ]
+ },
+ {
+  "title": "The passer-by",
+  "lines": [
+   {
+    "file": "voice/03-01.mp3",
+    "text": "That link is Sangram.",
+    "seconds": 1.728
+   },
+   {
+    "file": "voice/03-02.mp3",
+    "text": "You open it and it asks one thing.",
+    "seconds": 2.52
+   },
+   {
+    "file": "voice/03-03.mp3",
+    "text": "कोई ठंड में बाहर है?",
+    "seconds": 1.44
+   },
+   {
+    "file": "voice/03-04.mp3",
+    "text": "Someone out in the cold?",
+    "seconds": 1.392
+   },
+   {
+    "file": "voice/03-05.mp3",
+    "text": "It already knows where you are, so you tap how many people, what you noticed, and add a photo of the spot if you like.",
+    "seconds": 7.032
+   },
+   {
+    "file": "voice/03-06.mp3",
+    "text": "Then send.",
+    "seconds": 0.912
+   },
+   {
+    "file": "voice/03-07.mp3",
+    "text": "In a few seconds you know the nearest shelter that fits, how many beds it had free last night, and the caretaker's number.",
+    "seconds": 6.984
+   },
+   {
+    "file": "voice/03-08.mp3",
+    "text": "If the person isn't responding, the first thing on your screen is a button to call 112.",
+    "seconds": 5.736
+   }
+  ]
+ },
+ {
+  "title": "Behind the tap",
+  "lines": [
+   {
+    "file": "voice/04-01.mp3",
+    "text": "That tap starts a case in AWS Step Functions.",
+    "seconds": 3.984
+   },
+   {
+    "file": "voice/04-02.mp3",
+    "text": "It asks the caretakers of the two nearest shelters first.",
+    "seconds": 3.48
+   },
+   {
+    "file": "voice/04-03.mp3",
+    "text": "If nobody takes it in eight minutes, it asks volunteers who cover that area, and then DUSIB's rescue vans.",
+    "seconds": 6.648
+   },
+   {
+    "file": "voice/04-04.mp3",
+    "text": "Reports about a woman or children never go to volunteers.",
+    "seconds": 3.696
+   }
+  ]
+ },
+ {
+  "title": "The responder",
+  "lines": [
+   {
+    "file": "voice/05-01.mp3",
+    "text": "The caretaker gets a one-time link.",
+    "seconds": 2.256
+   },
+   {
+    "file": "voice/05-02.mp3",
+    "text": "One tap and the case is theirs, and nobody else is sent.",
+    "seconds": 3.744
+   },
+   {
+    "file": "voice/05-03.mp3",
+    "text": "Now they can see the photo, with every face blurred by Amazon Rekognition before anyone could look at it.",
+    "seconds": 6.984
+   },
+   {
+    "file": "voice/05-04.mp3",
+    "text": "When they're done, they say what happened, and the person who reported it sees that a caretaker is on the way.",
+    "seconds": 6.072
+   }
+  ]
+ },
+ {
+  "title": "The control room",
+  "lines": [
+   {
+    "file": "voice/06-01.mp3",
+    "text": "In the control room, each report glows on the map like a streetlamp and fades as it goes cold.",
+    "seconds": 6.024
+   },
+   {
+    "file": "voice/06-02.mp3",
+    "text": "Places where people sleep night after night stay marked, so the vans know where to look.",
+    "seconds": 5.184
+   }
+  ]
+ },
+ {
+  "title": "How it's built",
+  "lines": [
+   {
+    "file": "voice/07-01.mp3",
+    "text": "It runs on Lambda, API Gateway, Step Functions, DynamoDB, Cognito, Amazon Location, Rekognition and Amplify, in Mumbai.",
+    "seconds": 10.824
+   },
+   {
+    "file": "voice/07-02.mp3",
+    "text": "Every word on screen comes from a fixed template that a person reviewed.",
+    "seconds": 4.032
+   },
+   {
+    "file": "voice/07-03.mp3",
+    "text": "No model writes safety advice.",
+    "seconds": 2.184
+   }
+  ]
+ },
+ {
+  "title": "Close",
+  "lines": [
+   {
+    "file": "voice/08-01.mp3",
+    "text": "Sangram.",
+    "seconds": 0.792
+   },
+   {
+    "file": "voice/08-02.mp3",
+    "text": "If you see someone out in the cold tonight, send their location.",
+    "seconds": 3.672
+   }
+  ]
+ }
+]

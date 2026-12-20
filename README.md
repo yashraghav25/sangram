@@ -16,10 +16,13 @@
 
 | | |
 |---|---|
+| **Demo video** | [youtu.be/VcnPOHtsdrg](https://youtu.be/VcnPOHtsdrg) (2:25, real footage of the live site) |
 | **Live site** | [main.d2kt9c7za44uyj.amplifyapp.com](https://main.d2kt9c7za44uyj.amplifyapp.com) (real DUSIB data, real backend, Mumbai region) |
 | **Operator console** | [/console](https://main.d2kt9c7za44uyj.amplifyapp.com/console) (Cognito sign-in, operators group only) |
 | **Design** | [web/DESIGN.md](web/DESIGN.md), the "Sodium light" design contract |
 | **Built for** | WeMakeDevs × AWS **Winter Hacks** (17–20 Dec 2026), Bharat Builds Tour event 03 |
+
+<a href="https://youtu.be/VcnPOHtsdrg"><img src="https://img.youtube.com/vi/VcnPOHtsdrg/hqdefault.jpg" alt="Watch the 2:25 Sangram demo video on YouTube" width="480"></a>
 
 ![Sangram operator console: hotspots glow like sodium streetlamps over a dark map of Delhi and fade as they go cold, with open cases in the right rail](docs/screenshots/console-map.png)
 

@@ -1,0 +1,102 @@
+[
+ {
+  "t": 0.0,
+  "type": "ExecutionStarted",
+  "state": null
+ },
+ {
+  "t": 0.02,
+  "type": "TaskStateEntered",
+  "state": "Plan"
+ },
+ {
+  "t": 0.28,
+  "type": "TaskSucceeded",
+  "state": null
+ },
+ {
+  "t": 0.3,
+  "type": "TaskStateExited",
+  "state": "Plan"
+ },
+ {
+  "t": 0.3,
+  "type": "ParallelStateEntered",
+  "state": "Respond"
+ },
+ {
+  "t": 0.3,
+  "type": "PassStateEntered",
+  "state": "StartLadder"
+ },
+ {
+  "t": 0.3,
+  "type": "PassStateExited",
+  "state": "StartLadder"
+ },
+ {
+  "t": 0.3,
+  "type": "WaitStateEntered",
+  "state": "WaitForRecheck"
+ },
+ {
+  "t": 0.3,
+  "type": "ChoiceStateEntered",
+  "state": "HasTier"
+ },
+ {
+  "t": 0.3,
+  "type": "ChoiceStateExited",
+  "state": "HasTier"
+ },
+ {
+  "t": 0.3,
+  "type": "TaskStateEntered",
+  "state": "Offer"
+ },
+ {
+  "t": 15.58,
+  "type": "TaskSucceeded",
+  "state": null
+ },
+ {
+  "t": 15.59,
+  "type": "TaskStateExited",
+  "state": "Offer"
+ },
+ {
+  "t": 15.59,
+  "type": "TaskStateEntered",
+  "state": "AwaitOutcome"
+ },
+ {
+  "t": 24.45,
+  "type": "TaskSucceeded",
+  "state": null
+ },
+ {
+  "t": 24.46,
+  "type": "TaskStateExited",
+  "state": "AwaitOutcome"
+ },
+ {
+  "t": 24.46,
+  "type": "TaskStateEntered",
+  "state": "Close"
+ },
+ {
+  "t": 24.61,
+  "type": "TaskSucceeded",
+  "state": null
+ },
+ {
+  "t": 24.62,
+  "type": "TaskStateExited",
+  "state": "Close"
+ },
+ {
+  "t": 102.85,
+  "type": "ExecutionAborted",
+  "state": null
+ }
+]

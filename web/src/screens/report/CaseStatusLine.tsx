@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CaseStatusView } from "../../api/types";
+import { ApiError, type CaseStatusView } from "../../api/types";
 import { Bi, Button, Note } from "../../ui";
 import { status as copy, statusText } from "./copy";
 import { source } from "./source";
@@ -20,8 +20,14 @@ function useCaseStatus(caseId: string | null) {
           setView(v);
           setFailing(false);
           if (v.status === "closed") return;
-        } catch {
+        } catch (e) {
           if (stopped) return;
+          // The workflow writes the case a moment after the report is accepted, so a
+          // first 404 means "not started yet", not a failure; poll again sooner.
+          if (e instanceof ApiError && e.status === 404) {
+            timer = setTimeout(tick, 3000);
+            return;
+          }
           setFailing(true);
         }
       }

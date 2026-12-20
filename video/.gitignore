@@ -1,0 +1,6 @@
+studio/out/
+capture/
+voice-samples/
+studio/.agents/
+studio/.claude/
+studio/skills-lock.json
